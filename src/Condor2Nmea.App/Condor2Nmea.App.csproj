@@ -7,7 +7,12 @@
     <RootNamespace>Condor2Nmea.App</RootNamespace>
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <Title>Condor2NMEA</Title>
+    <ApplicationIcon>Assets\Condor2NMEA.ico</ApplicationIcon>
   </PropertyGroup>
+  <ItemGroup>
+    <Resource Include="Assets\Condor2NMEA.ico" />
+    <Resource Include="Assets\icon-64.png" />
+  </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\Condor2Nmea.Runtime\Condor2Nmea.Runtime.csproj" />
   </ItemGroup>

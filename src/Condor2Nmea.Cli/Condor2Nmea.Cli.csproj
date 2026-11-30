@@ -3,6 +3,7 @@
     <OutputType>Exe</OutputType>
     <TargetFramework>net8.0-windows</TargetFramework>
     <AssemblyName>condor2nmea</AssemblyName>
+    <ApplicationIcon>..\Condor2Nmea.App\Assets\Condor2NMEA.ico</ApplicationIcon>
     <RootNamespace>Condor2Nmea.Cli</RootNamespace>
   </PropertyGroup>
   <ItemGroup>

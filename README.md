@@ -1,4 +1,4 @@
-# Condor2NMEA
+# <img src="assets/icon-256.png" width="48" align="top" alt=""> Condor2NMEA
 
 Windows-Programm, das **alle Datenquellen von Condor 3** zusammenführt und als sauberes NMEA per TCP/UDP an
 XCSoar, LK8000, SeeYou Navigator & Co. weitergibt – inklusive **eigenem virtuellem COM-Port** (über com0com),
@@ -88,6 +88,7 @@ src/Condor2Nmea.Core      Parser (NMEA, UDP, Spectate), Datenfusion, Verkehr, Sa
 src/Condor2Nmea.Runtime   Quellen (COM, UDP, Spectate), Ausgänge (TCP-Server/-Client, UDP), Engine, com0com, UDP.ini
 src/Condor2Nmea.Cli       Kommandozeile
 src/Condor2Nmea.App       WPF-Oberfläche
+assets/                   App-Icon als SVG (icon-small.svg für 16–24 px); daraus erzeugt: App/Assets/Condor2NMEA.ico
 tests/                    xUnit-Tests mit (anonymisierten) echten Condor-3-Mitschnitten
 docs/PLAN.md              Entwurf
 ```
