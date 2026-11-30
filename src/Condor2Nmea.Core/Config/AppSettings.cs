@@ -31,6 +31,26 @@ public sealed class AppSettings
     public CollisionSettings Collision { get; set; } = new();
     /// <summary>Start the bridge automatically when the app starts.</summary>
     public bool AutoStart { get; set; } = true;
+    public UiSettings Ui { get; set; } = new();
+}
+
+/// <summary>Window and convenience settings of the desktop app.</summary>
+public sealed class UiSettings
+{
+    /// <summary>Last window position and size (device independent pixels); null = centred default.</summary>
+    public double? WindowLeft { get; set; }
+    public double? WindowTop { get; set; }
+    public double? WindowWidth { get; set; }
+    public double? WindowHeight { get; set; }
+    public bool WindowMaximized { get; set; }
+    /// <summary>Minimizing hides the window; the program keeps running as icon in the notification area.</summary>
+    public bool MinimizeToTray { get; set; } = true;
+    /// <summary>Start in the notification area (only once the setup is complete).</summary>
+    public bool StartMinimized { get; set; }
+    /// <summary>Ask GitHub at start whether a newer version exists.</summary>
+    public bool CheckForUpdates { get; set; } = true;
+    /// <summary>A flight computer was connected at least once (setup step 5 done; the app then starts on the overview).</summary>
+    public bool DeviceEverConnected { get; set; }
 }
 
 public sealed class CondorSettings

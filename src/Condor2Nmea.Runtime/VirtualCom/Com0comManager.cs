@@ -1,7 +1,6 @@
-using System.ComponentModel;
 using System.Diagnostics;
-using System.Text;
 using System.Text.RegularExpressions;
+using Condor2Nmea.Runtime.Elevation;
 using Microsoft.Win32;
 
 namespace Condor2Nmea.Runtime.VirtualCom;
@@ -36,7 +35,8 @@ public sealed record SetupcResult(int ExitCode, string Output);
 /// <item>Listing works without administrator rights: the pairs are read from the registry
 /// (HKLM\SYSTEM\CurrentControlSet\Services\com0com\Parameters\CNCxN, value PortName).</item>
 /// <item>Creating and removing needs administrator rights. setupc.exe is started elevated through a small script
-/// in %ProgramData%\Condor2NMEA, which also captures the output and the exit code.</item>
+/// (<see cref="ElevatedRunner"/>), which also captures the output and the exit code.</item>
+/// <item><see cref="InstallAndCreatePairAsync"/> installs com0com and creates the first pair with one UAC prompt.</item>
 /// <item>com0com 3.0 is only test-signed and does not load on current Windows 10/11; the signed 2.2.2.0 does.
 /// Both are detected and reported.</item>
 /// </list>
@@ -146,7 +146,9 @@ public sealed partial class Com0comManager
     // ------------------------------------------------------------------ listing
 
     /// <summary>Lists all pairs from the registry (no administrator rights needed).</summary>
-    public IReadOnlyList<Com0comPair> ListPairs() => ReadPairsFromRegistry() ?? Array.Empty<Com0comPair>();
+    public IReadOnlyList<Com0comPair> ListPairs() => ListPairsStatic();
+
+    private static IReadOnlyList<Com0comPair> ListPairsStatic() => ReadPairsFromRegistry() ?? Array.Empty<Com0comPair>();
 
     /// <summary>
     /// Reads HKLM\SYSTEM\CurrentControlSet\Services\com0com\Parameters\CNCxN (value PortName), resolves "COM#"
@@ -220,14 +222,42 @@ public sealed partial class Com0comManager
                 "Bitte com0com über „Apps“ in den Windows-Einstellungen deinstallieren und die signierte Version 2.2.2.0 installieren.");
 
         var before = ListPairs();
-        var result = await RunElevatedAsync($"--silent install PortName=COM{comNumber} -", token).ConfigureAwait(false);
+        var result = await RunElevatedAsync(BuildScript(InstallDirectory!, $"--silent install PortName=COM{comNumber} -"), token)
+            .ConfigureAwait(false);
+        return await WaitForPairAsync(before, comNumber, result, version, token).ConfigureAwait(false);
+    }
 
-        // setupc prints the new pair ("CNCA1 PortName=COM9" / "CNCB1 PortName=-"); the registry is the reference
+    /// <summary>
+    /// Installs com0com silently from <paramref name="setupExe"/> (no pairs, see the com0com ReadMe) and creates the
+    /// pair in the same elevated run, so Windows asks only once for administrator rights.
+    /// </summary>
+    public async Task<Com0comPair> InstallAndCreatePairAsync(string setupExe, int comNumber, CancellationToken token = default)
+    {
+        if (comNumber is < 1 or > 255)
+            throw new ArgumentOutOfRangeException(nameof(comNumber));
+        var target = DefaultInstallDirectory;
+        var before = ListPairs();
+        var result = await RunElevatedAsync(BuildInstallScript(setupExe, target, comNumber), token, InstallTimeout).ConfigureAwait(false);
+        if (FindInstallDirectory(target) is null)
+            throw new Com0comException(
+                $"Die Installation von com0com ist fehlgeschlagen (Rückgabewert {result.ExitCode}).\n\nAusgabe:\n{Trim(result.Output)}");
+        return await WaitForPairAsync(before, comNumber, result, new Com0comManager(target).InstalledVersion, token).ConfigureAwait(false);
+    }
+
+    /// <summary>Where the in-app installation puts com0com (the installer's own default folder).</summary>
+    public static string DefaultInstallDirectory =>
+        Path.Combine(Environment.GetFolderPath(Environment.Is64BitOperatingSystem
+            ? Environment.SpecialFolder.ProgramFilesX86
+            : Environment.SpecialFolder.ProgramFiles), "com0com");
+
+    /// <summary>Windows installs the devices in the background; gives it up to 30 s to publish the port.</summary>
+    private static async Task<Com0comPair> WaitForPairAsync(IReadOnlyList<Com0comPair> before, int comNumber, SetupcResult result,
+        Version? version, CancellationToken token)
+    {
         Com0comPair? created = null;
-        // Windows installs the devices in the background; give it up to 30 s to publish the port
         for (var attempt = 0; attempt < 60 && !token.IsCancellationRequested; attempt++)
         {
-            var now = ListPairs();
+            var now = ListPairsStatic();
             created = now.FirstOrDefault(p => before.All(b => b.Index != p.Index))
                       ?? now.FirstOrDefault(p => string.Equals(p.CondorPort, $"COM{comNumber}", StringComparison.OrdinalIgnoreCase));
             if (created is { DriverActive: true })
@@ -248,7 +278,9 @@ public sealed partial class Com0comManager
 
     public async Task RemovePairAsync(int index, CancellationToken token = default)
     {
-        var result = await RunElevatedAsync($"--silent remove {index}", token).ConfigureAwait(false);
+        var result = await RunElevatedAsync(BuildScript(InstallDirectory
+            ?? throw new Com0comException("com0com ist nicht installiert (setupc.exe nicht gefunden)."), $"--silent remove {index}"), token)
+            .ConfigureAwait(false);
         if (ListPairs().Any(p => p.Index == index))
             throw new Com0comException(
                 $"Das Port-Paar {index} konnte nicht entfernt werden (Rückgabewert {result.ExitCode}).\n\nAusgabe von setupc:\n{Trim(result.Output)}");
@@ -307,81 +339,49 @@ public sealed partial class Com0comManager
 
     // ------------------------------------------------------------------ elevated setupc
 
+    private static readonly TimeSpan InstallTimeout = TimeSpan.FromMinutes(5);
+
     /// <summary>
-    /// Builds the batch script that runs setupc.exe from its own folder (it needs its .inf files there) and
-    /// writes output and exit code to files. A script avoids quoting problems with paths like
-    /// "C:\Program Files (x86)\com0com".
+    /// Batch script that runs setupc.exe from its own folder (it needs its .inf files there). A script avoids quoting
+    /// problems with paths like "C:\Program Files (x86)\com0com".
     /// </summary>
-    public static string BuildScript(string installDir, string arguments, string outputFile, string exitFile) =>
+    public static string BuildScript(string installDir, string arguments) =>
         string.Join("\r\n",
             "@echo off",
             "chcp 65001 >nul",
             $"cd /d \"{installDir}\"",
-            $"setupc.exe {arguments} > \"{outputFile}\" 2>&1",
-            $"echo %ERRORLEVEL% > \"{exitFile}\"",
+            $"setupc.exe {arguments}",
+            "exit /b %ERRORLEVEL%",
             "");
 
-    private async Task<SetupcResult> RunElevatedAsync(string arguments, CancellationToken token)
+    /// <summary>
+    /// Silent installation (setup.exe /S installs no pairs; /D must be last and unquoted) followed by creating the pair.
+    /// </summary>
+    public static string BuildInstallScript(string setupExe, string targetDir, int comNumber) =>
+        string.Join("\r\n",
+            "@echo off",
+            "chcp 65001 >nul",
+            $"start \"\" /wait \"{setupExe}\" /S /D={targetDir}",
+            "echo setup.exe: %ERRORLEVEL%",
+            $"if not exist \"{targetDir}\\setupc.exe\" exit /b 10",
+            $"cd /d \"{targetDir}\"",
+            $"setupc.exe --silent install PortName=COM{comNumber} -",
+            "exit /b %ERRORLEVEL%",
+            "");
+
+    private static async Task<SetupcResult> RunElevatedAsync(string script, CancellationToken token, TimeSpan? timeout = null)
     {
-        var dir = InstallDirectory
-                  ?? throw new Com0comException("com0com ist nicht installiert (setupc.exe nicht gefunden).");
-
-        // %ProgramData% is readable for the user and writable for the elevated process, also when UAC asks for
-        // another administrator account (the user's %TEMP% would not be accessible then)
-        var work = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData), "Condor2NMEA", "setupc");
-        Directory.CreateDirectory(work);
-        var id = Guid.NewGuid().ToString("N");
-        var script = Path.Combine(work, $"run-{id}.cmd");
-        var output = Path.Combine(work, $"out-{id}.txt");
-        var exit = Path.Combine(work, $"exit-{id}.txt");
-        await File.WriteAllTextAsync(script, BuildScript(dir, arguments, output, exit), new UTF8Encoding(false), token).ConfigureAwait(false);
-
-        var psi = new ProcessStartInfo("cmd.exe", $"/c \"{script}\"")
-        {
-            UseShellExecute = true,
-            Verb = "runas",
-            WindowStyle = ProcessWindowStyle.Hidden,
-            WorkingDirectory = dir,
-        };
         try
         {
-            using var p = Process.Start(psi) ?? throw new Com0comException("setupc.exe konnte nicht gestartet werden.");
-            using var timeout = CancellationTokenSource.CreateLinkedTokenSource(token);
-            timeout.CancelAfter(SetupcTimeout);
-            try
-            {
-                await p.WaitForExitAsync(timeout.Token).ConfigureAwait(false);
-            }
-            catch (OperationCanceledException) when (!token.IsCancellationRequested)
-            {
-                throw new Com0comException(
-                    "setupc.exe antwortet seit 2 Minuten nicht. Vermutlich wartet eine Windows-Abfrage zur Treiberinstallation " +
-                    "im Hintergrund – bitte nachsehen und bestätigen, dann erneut versuchen.");
-            }
-
-            var text = File.Exists(output) ? await ReadAllTextLenient(output).ConfigureAwait(false) : "";
-            var code = File.Exists(exit) && int.TryParse((await File.ReadAllTextAsync(exit, token).ConfigureAwait(false)).Trim(), out var c) ? c : p.ExitCode;
-            return new SetupcResult(code, text);
+            var r = await ElevatedRunner.RunBatchAsync(script, timeout ?? SetupcTimeout, token).ConfigureAwait(false);
+            return new SetupcResult(r.ExitCode, r.Output);
         }
-        catch (Win32Exception ex) when (ex.NativeErrorCode == 1223)
+        catch (TimeoutException)
         {
-            throw new OperationCanceledException("Die Administrator-Abfrage wurde abgebrochen.", ex);
+            throw new Com0comException(
+                "com0com antwortet nicht. Vermutlich wartet eine Windows-Abfrage zur Treiberinstallation " +
+                "im Hintergrund – bitte nachsehen und bestätigen, dann erneut versuchen.");
         }
-        finally
-        {
-            foreach (var f in new[] { script, output, exit })
-            {
-                try { File.Delete(f); } catch (Exception) { }
-            }
-        }
-    }
-
-    private static async Task<string> ReadAllTextLenient(string path)
-    {
-        var bytes = await File.ReadAllBytesAsync(path).ConfigureAwait(false);
-        // setupc writes in the console code page; UTF-8 after chcp 65001, fall back to Latin-1 for odd characters
-        try { return new UTF8Encoding(false, true).GetString(bytes); }
-        catch (DecoderFallbackException) { return Encoding.Latin1.GetString(bytes); }
     }
 
     private static string Trim(string s)

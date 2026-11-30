@@ -268,9 +268,28 @@
                                 <ui:TextBox Text="{Binding Settings.Rates.FlarmNamesIntervalSeconds}" />
                             </StackPanel>
                         </Grid>
-                        <CheckBox Margin="0,14,0,0" Content="Beim Programmstart automatisch verbinden" IsChecked="{Binding Settings.AutoStart}" />
-                        <CheckBox Content="Alle Eingangsdaten aufzeichnen (für Fehlersuche, %APPDATA%\Condor2NMEA\recordings)"
+                        <CheckBox Margin="0,14,0,0" Content="Alle Eingangsdaten aufzeichnen (für Fehlersuche, %APPDATA%\Condor2NMEA\recordings)"
                                   IsChecked="{Binding Settings.Recording.Enabled}" />
+                    </StackPanel>
+                </ui:Card>
+
+                <!-- ========================================== program -->
+                <TextBlock Style="{StaticResource Section}" Text="Programm" />
+                <ui:Card Padding="20,16">
+                    <StackPanel>
+                        <CheckBox Content="Beim Programmstart automatisch verbinden" IsChecked="{Binding Settings.AutoStart}"
+                                  ToolTip="Die Brücke startet sofort, Condor kann vorher oder nachher gestartet werden" />
+                        <CheckBox Content="Beim Minimieren in den Infobereich (neben der Uhr) legen" IsChecked="{Binding Settings.Ui.MinimizeToTray}"
+                                  ToolTip="Condor2NMEA läuft weiter; ein Punkt am Symbol zeigt den Zustand, ein Klick öffnet das Fenster" />
+                        <CheckBox Content="Im Infobereich starten (sobald die Einrichtung abgeschlossen ist)" IsChecked="{Binding Settings.Ui.StartMinimized}"
+                                  IsEnabled="{Binding Settings.Ui.MinimizeToTray}" />
+                        <CheckBox Content="Beim Start nach neuen Versionen suchen (GitHub)" IsChecked="{Binding Settings.Ui.CheckForUpdates}"
+                                  ToolTip="Fragt einmal pro Start die Release-Liste auf GitHub ab; es wird nichts automatisch installiert" />
+                        <WrapPanel Margin="0,12,0,0">
+                            <ui:Button Content="Einrichtung erneut durchgehen" Icon="{ui:SymbolIcon Wrench24}" Margin="0,0,12,0"
+                                       Command="{Binding OpenSetupCommand}" CommandParameter="1" />
+                            <TextBlock Text="{Binding VersionText, Mode=OneTime}" Style="{StaticResource Caption}" VerticalAlignment="Center" />
+                        </WrapPanel>
                     </StackPanel>
                 </ui:Card>
             </StackPanel>

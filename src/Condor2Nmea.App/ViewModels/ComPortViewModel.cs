@@ -37,6 +37,18 @@ public sealed partial class ComPortViewModel : ObservableObject
 
     public string RecommendedPackage => Com0comManager.RecommendedPackage;
 
+    /// <summary>The automatic download and installation is possible (64-bit Windows).</summary>
+    public static bool CanInstallAutomatically => Com0comDownloader.IsSupported;
+
+    /// <summary>Show the one-click installation: com0com missing or in the wrong version, 64-bit Windows.</summary>
+    public bool ShowAutoInstall => CanInstallAutomatically && !IsUsable && !HasUnsupportedVersion;
+
+    partial void OnIsUsableChanged(bool value) => OnPropertyChanged(nameof(ShowAutoInstall));
+    partial void OnHasUnsupportedVersionChanged(bool value) => OnPropertyChanged(nameof(ShowAutoInstall));
+
+    /// <summary>Progress text while com0com is downloaded and installed.</summary>
+    [ObservableProperty] private string _installProgress = "";
+
     /// <summary>A pair exists and the NMEA input reads its internal side.</summary>
     [ObservableProperty] private bool _portReady;
     /// <summary>Name Condor has to use, e.g. "COM9".</summary>
@@ -140,6 +152,51 @@ public sealed partial class ComPortViewModel : ObservableObject
         }
         finally
         {
+            Busy = false;
+        }
+    }
+
+    /// <summary>
+    /// Downloads the signed com0com 2.2.2.0, checks it, installs it silently and creates the first pair – one click,
+    /// one administrator prompt.
+    /// </summary>
+    [RelayCommand]
+    private async Task InstallCom0com()
+    {
+        ErrorText = "";
+        Busy = true;
+        try
+        {
+            InstallProgress = "com0com 2.2.2.0 wird heruntergeladen …";
+            var progress = new Progress<double>(p => InstallProgress = $"com0com 2.2.2.0 wird heruntergeladen … {p:P0}");
+            var setup = await Com0comDownloader.DownloadSetupAsync(progress);
+            InstallProgress = "Installation läuft. Windows fragt nach Administratorrechten und eventuell, ob die Gerätesoftware " +
+                              "von „Steven William Hatchett“ installiert werden soll – bitte beides bestätigen.";
+            var pair = await Manager.InstallAndCreatePairAsync(setup, ComNumber);
+            InstallProgress = "";
+            await UseAsInput(pair);
+            _main.MarkPortCreated();
+            await RefreshAsync();
+            if (CondorInstallation.IsCondorRunning())
+                MessageBox.Show($"com0com ist installiert und der Port {pair.CondorPort} angelegt.\n\nCondor läuft bereits – bitte Condor neu starten, damit der Port in der Liste erscheint.",
+                    "com0com", MessageBoxButton.OK, MessageBoxImage.Information);
+        }
+        catch (OperationCanceledException)
+        {
+            ErrorText = "Die Administrator-Abfrage wurde abgebrochen.";
+        }
+        catch (Com0comException ex)
+        {
+            await RefreshAsync();
+            ErrorText = ex.Message;
+        }
+        catch (Exception ex)
+        {
+            ErrorText = "Installation fehlgeschlagen: " + ex.Message;
+        }
+        finally
+        {
+            InstallProgress = "";
             Busy = false;
         }
     }

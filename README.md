@@ -1,4 +1,4 @@
-# Condor2NMEA
+# <img src="assets/icon-256.png" width="48" align="top" alt=""> Condor2NMEA
 
 Windows-Programm, das **alle Datenquellen von Condor 3** zusammenführt und als sauberes NMEA per TCP/UDP an
 XCSoar, LK8000, SeeYou Navigator & Co. weitergibt – inklusive **eigenem virtuellem COM-Port** (über com0com),
@@ -21,22 +21,33 @@ sodass HW VSP3 o. ä. nicht mehr nötig ist.
 
 ## Schnellstart
 
-`Condor2NMEA.exe` starten. Beim ersten Start öffnet sich die Seite **Einrichtung**, die in fünf Schritten durch alles führt
-und erledigte Schritte automatisch abhakt:
+`Condor2NMEA.exe` starten. Bis alles einmal eingerichtet ist, öffnet sich die **Einrichtung**: ein Assistent, der Schritt für Schritt
+durch fünf Schritte führt, erledigte Schritte selbst erkennt und überspringt (*Alle Schritte zeigen* blendet alle auf einmal ein):
 
-1. **com0com installieren** – unbedingt die **signierte Version 2.2.2.0** ([`com0com-2.2.2.0-x64-fre-signed.zip`](https://sourceforge.net/projects/com0com/files/com0com/2.2.2.0/com0com-2.2.2.0-x64-fre-signed.zip/download), auch per Knopf in der App).
-   Version 3.0 ist nur testsigniert und wird von Windows 10/11 nicht geladen; Condor2NMEA erkennt sie und warnt.
-   ZIP entpacken, `setup.exe` starten, die Häkchen für Beispiel-Ports entfernen, die Windows-Sicherheitsabfrage bestätigen.
-2. **Virtuellen COM-Port anlegen** – ein Klick (Windows fragt einmal nach Administratorrechten). Es entsteht z. B. `COM9` für Condor ↔ `CNCB0` für Condor2NMEA.
+1. **com0com installieren** – der Knopf *com0com installieren und Port anlegen* lädt die **signierte Version 2.2.2.0**
+   ([`com0com-2.2.2.0-x64-fre-signed.zip`](https://sourceforge.net/projects/com0com/files/com0com/2.2.2.0/com0com-2.2.2.0-x64-fre-signed.zip/download)),
+   prüft die Datei gegen eine feste SHA-256-Prüfsumme, installiert sie still und legt gleich den COM-Port an. Windows fragt einmal nach
+   Administratorrechten und, beim ersten Mal, ob die Gerätesoftware von „Steven William Hatchett“ installiert werden soll – beides bestätigen
+   (die Abfrage liegt manchmal hinter anderen Fenstern). Version 3.0 ist nur testsigniert und wird von Windows 10/11 nicht geladen;
+   Condor2NMEA erkennt sie und warnt. Die Installation von Hand ist weiter möglich (aufklappbar in der Einrichtung).
+2. **Virtuellen COM-Port anlegen** – erledigt Schritt 1 schon mit; sonst ein Klick. Es entsteht z. B. `COM9` für Condor ↔ `CNCB0` für Condor2NMEA.
 3. **Condor-Ausgaben einschalten** – in Condor *Setup → Options → NMEA output* den angezeigten Port wählen; „UDP-Ausgabe einrichten“ schreibt die `UDP.ini` (mit Sicherung).
+   Fliegt Condor, kommt aber kein NMEA auf dem Port an, weist Condor2NMEA darauf hin.
 4. **Condor starten und fliegen** – Condor erst *nach* dem Anlegen des Ports starten.
 5. **Flugcomputer verbinden** – in XCSoar *Konfiguration → Geräte → Gerät A*: Port **TCP-Client**, angezeigte IP-Adresse, Port **4353**,
-   Treiber **Condor Soaring Simulator 3**.
+   Treiber **Condor Soaring Simulator 3**. *Firewall freigeben* erlaubt Verbindungen zu den TCP-Ausgängen in allen Netzwerken
+   (auch „Öffentlich“) und hebt Sperren auf, die Windows für Condor2NMEA angelegt hat.
 
 Die **Übersicht** zeigt danach auf einen Blick, ob Daten aus Condor ankommen und ob der Flugcomputer verbunden ist, dazu Höhe, Fahrt,
-Vario, Netto, Wind und MacCready. Unter **Verkehr** gibt es ein Radar der Multiplayer-Flugzeuge und eine Auswahl des eigenen Flugzeugs (automatisch oder manuell aus der Liste der Piloten), der **NMEA-Monitor** zeigt alle Sätze.
+Vario, Netto, Wind und MacCready. Hakt es, nennt die Statuskarte die wahrscheinliche Ursache und führt mit einem Knopf zum passenden
+Schritt der Einrichtung. IP-Adresse und Port lassen sich einzeln kopieren. Unter **Verkehr** gibt es ein Radar der Multiplayer-Flugzeuge
+und eine Auswahl des eigenen Flugzeugs (automatisch oder manuell aus der Liste der Piloten), der **NMEA-Monitor** zeigt alle Sätze.
 Weitere Geräte (z. B. ein zweites XCSoar-Gerät mit Profil *OpenVario* oder den umgekehrten Verbindungsweg *TCP-Client*) legst du unter
 **Einstellungen → Ausgänge** an.
+
+Beim **Minimieren** wandert Condor2NMEA in den Infobereich neben der Uhr und arbeitet weiter; ein farbiger Punkt am Symbol zeigt den
+Zustand (grün: alles verbunden, gelb: wartet, rot: Problem, grau: gestoppt). Fenstergröße und -position merkt sich das Programm.
+Beim Start fragt es GitHub, ob es eine neuere Version gibt, und zeigt dann einen Hinweis (abschaltbar unter *Einstellungen → Programm*).
 
 ### Flugcomputer erreicht den PC nicht
 
@@ -46,8 +57,8 @@ Zeigt der Ausgang „Wartet auf Verbindung“, lauscht Condor2NMEA bereits; dann
   VirtualBox) bringen eigene Adressen mit, z. B. `25.x.x.x` bei Hamachi. Das Handy im WLAN erreicht sie nicht.
   Condor2NMEA zeigt die WLAN- oder LAN-Adresse zuerst an und nennt den Adapter darunter; alle anderen Adressen stehen unter
   *Andere Adressen dieses PCs*. Im Zweifel mit `ipconfig` vergleichen.
-- **Netzwerkprofil „Öffentlich“.** Windows blockt dann eingehende Verbindungen auch bei freigegebener App. In den
-  WLAN-Einstellungen auf „Privat“ stellen oder die Firewall-Regel für öffentliche Netze erlauben.
+- **Firewall.** Die Einrichtung (Schritt 5) zeigt, ob die Windows-Firewall die Ports freigibt; *Firewall freigeben* legt die Regel
+  für alle Netzwerkprofile an, auch für „Öffentlich“, und hebt Sperren auf, die Windows nach einer abgelehnten Abfrage angelegt hat.
 - **Gast-WLAN oder Client-Isolation** im Router: Handy und PC müssen sich gegenseitig sehen dürfen.
 - **iPhone:** In *Einstellungen → Datenschutz → Lokales Netzwerk* muss der Flugcomputer (z. B. Cloudbase) eingeschaltet sein.
 - **Port:** XCSoar 4353, Cloudbase 4354.
@@ -62,6 +73,9 @@ Das eigene Flugzeug wird über `"selected":"True"` in Spectate.json erkannt oder
 ```
 condor2nmea run [--settings datei] [--replay aufnahme.c2nrec] [--speed 4] [--out]
 condor2nmea com0com list | create [COM-Nummer] | remove <index>
+condor2nmea com0com download | install [COM-Nummer]
+condor2nmea firewall [--fix]
+condor2nmea version
 condor2nmea udp-ini [--condor C:\Condor3] [--apply]
 condor2nmea convert-logs --nmea nmea.txt --udp udplog.txt --spectate Spectate.json -o aufnahme.c2nrec
 condor2nmea default-settings
@@ -81,6 +95,10 @@ dotnet publish src/Condor2Nmea.App -c Release -r win-x64 --self-contained -p:Pub
 Condor2NMEA ist ein reines Windows-Programm (.NET 8, WPF mit [WPF-UI](https://github.com/lepoco/wpfui) im Fluent-Design).
 GitHub Actions baut bei jedem Push auf einen Arbeitsbranch (nicht beim Öffnen eines PRs, nicht beim Merge auf `main`, nicht bei reinen Doku-Änderungen) und stellt `Condor2NMEA.exe` und `condor2nmea.exe` als Artefakt bereit. Von Hand startbar unter Actions → build → Run workflow.
 
+**Release:** Ein Tag wie `v0.2` (`git tag v0.2 && git push origin v0.2`) baut genau diese Version und veröffentlicht
+`Condor2NMEA-win-x64.zip` als GitHub-Release (Vorabversion; existiert das Release schon, wird nur die ZIP-Datei ersetzt).
+Die App zeigt dann bei allen Nutzern mit älterer Version einen Hinweis auf das neue Release.
+
 ## Projektstruktur
 
 ```
@@ -88,6 +106,7 @@ src/Condor2Nmea.Core      Parser (NMEA, UDP, Spectate), Datenfusion, Verkehr, Sa
 src/Condor2Nmea.Runtime   Quellen (COM, UDP, Spectate), Ausgänge (TCP-Server/-Client, UDP), Engine, com0com, UDP.ini
 src/Condor2Nmea.Cli       Kommandozeile
 src/Condor2Nmea.App       WPF-Oberfläche
+assets/                   App-Icon als SVG (icon-small.svg für 16–24 px); daraus erzeugt: App/Assets/Condor2NMEA.ico
 tests/                    xUnit-Tests mit (anonymisierten) echten Condor-3-Mitschnitten
 docs/PLAN.md              Entwurf
 ```

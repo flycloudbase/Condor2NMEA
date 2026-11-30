@@ -4,6 +4,7 @@
                  xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
                  xmlns:pages="clr-namespace:Condor2Nmea.App.Pages"
                  Title="Condor2NMEA"
+                 Icon="pack://application:,,,/Assets/Condor2NMEA.ico"
                  Width="1240" Height="820" MinWidth="960" MinHeight="620"
                  WindowStartupLocation="CenterScreen"
                  ExtendsContentIntoTitleBar="True"
@@ -53,7 +54,7 @@
         <!-- declared after the navigation so it lies on top; the navigation reserves space for it -->
         <ui:TitleBar x:Name="AppTitleBar" Title="Condor2NMEA" CloseWindowByDoubleClickOnIcon="True" VerticalAlignment="Top">
             <ui:TitleBar.Icon>
-                <ui:SymbolIcon Symbol="AirplaneTakeOff24" />
+                <ui:ImageIcon Source="pack://application:,,,/Assets/icon-64.png" Width="18" Height="18" />
             </ui:TitleBar.Icon>
         </ui:TitleBar>
     </Grid>
