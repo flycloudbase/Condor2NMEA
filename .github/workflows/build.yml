@@ -57,14 +57,13 @@ jobs:
           if ($LASTEXITCODE -notin 0, 3) { Write-Error "firewall check failed ($LASTEXITCODE)"; exit 1 }
           publish/cli/condor2nmea.exe firewall --fix
           if ($LASTEXITCODE -ne 0) { Write-Error "firewall rule failed ($LASTEXITCODE)"; exit 1 }
-      - name: com0com download, install and port pair (informational)
+      # Installing would wait for Windows' driver question, which nobody can answer on the runner
+      - name: com0com download and checksum (informational)
         if: github.ref_type != 'tag'
         continue-on-error: true
-        timeout-minutes: 8
+        timeout-minutes: 3
         shell: pwsh
-        run: |
-          publish/cli/condor2nmea.exe com0com install 9
-          publish/cli/condor2nmea.exe com0com list
+        run: publish/cli/condor2nmea.exe com0com download
       - name: UI smoke test (open every page with demo data, take screenshots)
         shell: pwsh
         run: |

@@ -10,6 +10,25 @@
             <TextBlock Style="{StaticResource PageSubtitle}"
                        Text="Condor2NMEA sammelt die Daten aus Condor 3 und gibt sie als NMEA an deinen Flugcomputer weiter." />
 
+            <!-- ======================================================= update hint -->
+            <ui:Card Padding="20,12" Margin="0,0,0,12" Visibility="{Binding HasUpdate, Converter={StaticResource BoolToVisibility}}">
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <ui:SymbolIcon Symbol="ArrowCircleUp24" FontSize="22" Margin="0,0,12,0" VerticalAlignment="Center"
+                                   Foreground="{DynamicResource AccentTextFillColorPrimaryBrush}" />
+                    <TextBlock Grid.Column="1" Text="{Binding UpdateText}" Style="{StaticResource Body}" VerticalAlignment="Center" TextWrapping="Wrap" />
+                    <StackPanel Grid.Column="2" Orientation="Horizontal" Margin="12,0,0,0">
+                        <ui:Button Content="Zur neuen Version" Icon="{ui:SymbolIcon Open24}" Appearance="Primary" Margin="0,0,6,0"
+                                   Command="{Binding OpenUpdateCommand}" ToolTip="Öffnet die Download-Seite auf GitHub" />
+                        <ui:Button Content="Später" Appearance="Transparent" Command="{Binding DismissUpdateCommand}" />
+                    </StackPanel>
+                </Grid>
+            </ui:Card>
+
             <!-- ======================================================= hero -->
             <ui:Card Padding="24,20">
                 <Grid>
@@ -24,6 +43,9 @@
                                    Foreground="{DynamicResource TextFillColorPrimaryBrush}" />
                         <TextBlock Text="{Binding HeroText}" Style="{StaticResource Body}" Margin="0,4,24,0"
                                    Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+                        <ui:Button Content="{Binding HeroActionText}" Icon="{ui:SymbolIcon Wrench24}" Margin="0,12,0,0"
+                                   Command="{Binding HeroActionCommand}" ToolTip="Öffnet den passenden Schritt der Einrichtung"
+                                   Visibility="{Binding HasHeroAction, Converter={StaticResource BoolToVisibility}}" />
                         <TextBlock Text="{Binding PositionText}" Style="{StaticResource Caption}" Margin="0,10,0,0" />
                     </StackPanel>
                     <StackPanel Grid.Column="2" VerticalAlignment="Center">
@@ -41,6 +63,8 @@
                         IsOpen="{Binding HasCollisionWarning}" Message="{Binding CollisionText}" />
             <ui:InfoBar Margin="0,12,0,0" Title="Condor neu starten" Severity="Warning" IsClosable="False"
                         IsOpen="{Binding HasCondorWarning}" Message="{Binding CondorWarning}" />
+            <ui:InfoBar Margin="0,12,0,0" Title="Kein NMEA aus Condor" Severity="Warning" IsClosable="False"
+                        IsOpen="{Binding HasNmeaWarning}" Message="{Binding NmeaWarning}" />
 
             <!-- ======================================================= instruments -->
             <TextBlock Style="{StaticResource SectionTitle}" Text="Flugdaten" />
@@ -52,7 +76,7 @@
                 </ItemsControl.ItemsPanel>
                 <ItemsControl.ItemTemplate>
                     <DataTemplate>
-                        <ui:Card Margin="0,0,10,10" Padding="18,14">
+                        <ui:Card Margin="0,0,10,10" Padding="18,14" ToolTip="{Binding ToolTip}">
                             <StackPanel>
                                 <StackPanel Orientation="Horizontal">
                                     <ui:SymbolIcon Symbol="{Binding Icon}" FontSize="16" Margin="0,0,8,0"
@@ -80,7 +104,8 @@
                 </ItemsControl.ItemsPanel>
                 <ItemsControl.ItemTemplate>
                     <DataTemplate>
-                        <ui:Card Margin="0,0,10,10" Padding="18,16" VerticalAlignment="Stretch" VerticalContentAlignment="Top">
+                        <ui:Card Margin="0,0,10,10" Padding="18,16" VerticalAlignment="Stretch" VerticalContentAlignment="Top"
+                                 ToolTip="{Binding Hint}">
                             <StackPanel>
                                 <Grid>
                                     <Grid.ColumnDefinitions>
@@ -129,14 +154,37 @@
                                         <TextBlock Text="{Binding State}" Style="{StaticResource Body}" />
                                     </StackPanel>
                                     <TextBlock Text="{Binding Instruction}" Style="{StaticResource Caption}" Margin="0,6,0,0" />
+                                    <StackPanel Orientation="Horizontal" Margin="0,8,0,0"
+                                                Visibility="{Binding HasProblem, Converter={StaticResource BoolToVisibility}}">
+                                        <TextBlock Text="{Binding Problem}" Style="{StaticResource Body}" Foreground="{StaticResource StatusErrorBrush}"
+                                                   VerticalAlignment="Center" TextWrapping="Wrap" MaxWidth="520" />
+                                        <ui:Button Content="Hilfe" Icon="{ui:SymbolIcon QuestionCircle24}" Margin="10,0,0,0" Appearance="Transparent"
+                                                   ToolTip="Einrichtung, Schritt 5: IP-Adresse, Firewall und Netzwerk prüfen"
+                                                   Command="{Binding DataContext.OpenSetupCommand, RelativeSource={RelativeSource AncestorType=Page}}"
+                                                   CommandParameter="5" />
+                                    </StackPanel>
                                 </StackPanel>
-                                <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
-                                    <TextBlock Text="{Binding Address}" FontSize="20" FontFamily="Cascadia Mono, Consolas"
-                                               VerticalAlignment="Center" Margin="16,0,10,0"
-                                               Foreground="{DynamicResource TextFillColorPrimaryBrush}" />
-                                    <ui:Button Icon="{ui:SymbolIcon Copy24}" ToolTip="Adresse kopieren" Appearance="Transparent"
-                                               Command="{Binding DataContext.CopyTextCommand, RelativeSource={RelativeSource AncestorType=Page}}"
-                                               CommandParameter="{Binding Address}" />
+                                <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center" ToolTip="{Binding Address}">
+                                    <StackPanel Margin="16,0,0,0">
+                                        <TextBlock Text="IP-Adresse" Style="{StaticResource Caption}" />
+                                        <StackPanel Orientation="Horizontal">
+                                            <TextBlock Text="{Binding Host}" FontSize="20" FontFamily="Cascadia Mono, Consolas" VerticalAlignment="Center"
+                                                       Foreground="{DynamicResource TextFillColorPrimaryBrush}" />
+                                            <ui:Button Icon="{ui:SymbolIcon Copy24}" ToolTip="IP-Adresse kopieren" Appearance="Transparent" Margin="2,0,0,0"
+                                                       Command="{Binding DataContext.CopyTextCommand, RelativeSource={RelativeSource AncestorType=Page}}"
+                                                       CommandParameter="{Binding Host}" />
+                                        </StackPanel>
+                                    </StackPanel>
+                                    <StackPanel Margin="14,0,0,0">
+                                        <TextBlock Text="Port" Style="{StaticResource Caption}" />
+                                        <StackPanel Orientation="Horizontal">
+                                            <TextBlock Text="{Binding Port}" FontSize="20" FontFamily="Cascadia Mono, Consolas" VerticalAlignment="Center"
+                                                       Foreground="{DynamicResource TextFillColorPrimaryBrush}" />
+                                            <ui:Button Icon="{ui:SymbolIcon Copy24}" ToolTip="Port kopieren" Appearance="Transparent" Margin="2,0,0,0"
+                                                       Command="{Binding DataContext.CopyTextCommand, RelativeSource={RelativeSource AncestorType=Page}}"
+                                                       CommandParameter="{Binding Port}" />
+                                        </StackPanel>
+                                    </StackPanel>
                                 </StackPanel>
                             </Grid>
                         </ui:Card>

@@ -3,12 +3,19 @@
     <OutputType>WinExe</OutputType>
     <TargetFramework>net8.0-windows</TargetFramework>
     <UseWPF>true</UseWPF>
+    <!-- only for the notification area icon (NotifyIcon) -->
+    <UseWindowsForms>true</UseWindowsForms>
     <AssemblyName>Condor2NMEA</AssemblyName>
     <RootNamespace>Condor2Nmea.App</RootNamespace>
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <Title>Condor2NMEA</Title>
     <ApplicationIcon>Assets\Condor2NMEA.ico</ApplicationIcon>
   </PropertyGroup>
+  <ItemGroup>
+    <!-- WPF and Windows Forms share many type names; Forms is only used with an alias -->
+    <Using Remove="System.Windows.Forms" />
+    <Using Remove="System.Drawing" />
+  </ItemGroup>
   <ItemGroup>
     <Resource Include="Assets\Condor2NMEA.ico" />
     <Resource Include="Assets\icon-64.png" />

@@ -14,6 +14,7 @@ using Condor2Nmea.App.Controls;
 using Condor2Nmea.Core.Config;
 using Condor2Nmea.Core.Model;
 using Condor2Nmea.Core.Network;
+using Condor2Nmea.Core.Setup;
 using Condor2Nmea.Runtime;
 using Condor2Nmea.Runtime.CondorFiles;
 using Wpf.Ui.Controls;
@@ -53,14 +54,14 @@ public sealed partial class MainViewModel : ObservableObject
 
         Instruments = new ObservableCollection<InstrumentTile>
         {
-            new("Höhe", "m", SymbolRegular.ArrowTrendingLines24),
-            new("Fahrt (TAS)", "km/h", SymbolRegular.TopSpeed24),
-            new("Vario", "m/s", SymbolRegular.ArrowSwap24),
-            new("Netto", "m/s", SymbolRegular.DataLine24),
-            new("Wind", "", SymbolRegular.Navigation24),
-            new("Grundgeschw.", "km/h", SymbolRegular.Location24),
-            new("MacCready", "m/s", SymbolRegular.Flash24),
-            new("Verkehr", "Flugzeuge", SymbolRegular.People24),
+            new("Höhe", "m", SymbolRegular.ArrowTrendingLines24, "Barometrische Höhe über Meer aus Condor (QNH), sonst GPS-Höhe"),
+            new("Fahrt (TAS)", "km/h", SymbolRegular.TopSpeed24, "Wahre Fahrt durch die Luft aus LXWP0 bzw. UDP"),
+            new("Vario", "m/s", SymbolRegular.ArrowSwap24, "Steigen und Sinken mit TE-Kompensation"),
+            new("Netto", "m/s", SymbolRegular.DataLine24, "Bewegung der Luftmasse (Vario ohne Eigensinken), nur über UDP"),
+            new("Wind", "", SymbolRegular.Navigation24, "Windrichtung (woher) und Windstärke aus Condor"),
+            new("Grundgeschw.", "km/h", SymbolRegular.Location24, "Geschwindigkeit über Grund aus der GPS-Position"),
+            new("MacCready", "m/s", SymbolRegular.Flash24, "In Condor eingestellter MacCready-Wert, nur über UDP mit erweiterten Daten"),
+            new("Verkehr", "Flugzeuge", SymbolRegular.People24, "Andere Segelflugzeuge im Umkreis, als FLARM-Verkehr weitergegeben"),
         };
 
         _timer = new DispatcherTimer(DispatcherPriority.Background) { Interval = TimeSpan.FromMilliseconds(500) };
@@ -68,6 +69,11 @@ public sealed partial class MainViewModel : ObservableObject
         _timer.Start();
         RefreshUdpIni();
         Refresh();
+        if (!_isolated)
+        {
+            _ = CheckFirewall();
+            _ = CheckForUpdatesAsync();
+        }
     }
 
     // ================================================================== settings
@@ -151,6 +157,7 @@ public sealed partial class MainViewModel : ObservableObject
                 StartEngine();
             }
             RefreshUdpIni();
+            _ = CheckFirewall();
             SaveStatus = $"Gespeichert um {DateTime.Now:HH:mm:ss}" + (IsRunning ? " – Brücke neu gestartet." : ".");
         }
         catch (Exception ex)
@@ -396,11 +403,13 @@ public sealed partial class MainViewModel : ObservableObject
         UpdateInstruments(engine, snap, now);
         UpdateTraffic(engine, snap, now);
         UpdateHero(engine, now);
+        UpdateWizard(now);
     }
 
     private void UpdateSources(BridgeEngine? engine, DateTime now)
     {
-        void Apply(SourceCard card, ChannelStats? stats, Func<Runtime.Sources.InputSource, bool> match, bool enabled, string disabledText)
+        void Apply(SourceCard card, ChannelStats? stats, Func<Runtime.Sources.InputSource, bool> match, bool enabled, string disabledText,
+            string errorHint, string waitingText)
         {
             if (engine is null)
             {
@@ -420,19 +429,33 @@ public sealed partial class MainViewModel : ObservableObject
             if (receiving)
                 card.Set(Health.Good, "Empfängt Daten", sourceSnap?.Message is { Length: > 0 } m && sourceSnap.State != ChannelState.Active ? m : $"{s.Count:N0} Nachrichten", rate);
             else if (sourceSnap?.State == ChannelState.Error)
-                card.Set(Health.Error, "Fehler", sourceSnap.Message, "");
+                card.Set(Health.Error, "Fehler", $"{sourceSnap.Message} – {errorHint}", "");
+            else if (s.Age is { } last)
+                card.Set(Health.Waiting, "Keine Daten mehr", $"Letzte Nachricht {StatusTexts.Since(last)}. " + waitingText, "");
             else
-                card.Set(Health.Waiting, "Wartet", sourceSnap?.Message is { Length: > 0 } msg ? msg : "Noch keine Daten – läuft Condor?", "");
+                card.Set(Health.Waiting, "Wartet", CondorRunning ? waitingText : "Condor läuft nicht.", "");
         }
 
-        Apply(SourceCards[0], engine?.NmeaInput, s => s is Runtime.Sources.SerialNmeaSource, Settings.Serial.Enabled, "NMEA-Eingang ist ausgeschaltet");
-        Apply(SourceCards[1], engine?.UdpInput, s => s is Runtime.Sources.UdpSource, Settings.Udp.Enabled, "UDP-Eingang ist ausgeschaltet");
+        var condorPort = ComPort.CondorPortName;
+        Apply(SourceCards[0], engine?.NmeaInput, s => s is Runtime.Sources.SerialNmeaSource, Settings.Serial.Enabled, "NMEA-Eingang ist ausgeschaltet",
+            "virtuellen Port in der Einrichtung, Schritt 2, prüfen",
+            $"In Condor unter Setup › Options › NMEA output {condorPort} wählen.");
+        Apply(SourceCards[1], engine?.UdpInput, s => s is Runtime.Sources.UdpSource, Settings.Udp.Enabled, "UDP-Eingang ist ausgeschaltet",
+            "läuft ein zweites Condor2NMEA?",
+            UdpIniReady ? "Kommt mit dem Start eines Flugs." : "UDP-Ausgabe in der Einrichtung, Schritt 3, einrichten.");
         Apply(SourceCards[2], engine?.SpectateInput, s => s is Runtime.Sources.SpectateFileSource or Runtime.Sources.SpectateHttpSource,
-            Settings.Spectate.Mode != SpectateMode.Off, "Multiplayer-Verkehr ist ausgeschaltet");
+            Settings.Spectate.Mode != SpectateMode.Off, "Multiplayer-Verkehr ist ausgeschaltet",
+            "Condor-Ordner in den Einstellungen prüfen",
+            "Kommt nur bei Online-Flügen (Multiplayer).");
 
         var nmea = engine?.NmeaInput.Snapshot(now);
-        CondorDataReceived = nmea?.Age is { } a && a < TimeSpan.FromSeconds(5) ||
-                             engine?.UdpInput.Snapshot(now).Age is { } u && u < TimeSpan.FromSeconds(5);
+        var fresh = (TimeSpan? age) => age is { } a && a < TimeSpan.FromSeconds(5);
+        var udpFresh = fresh(engine?.UdpInput.Snapshot(now).Age);
+        CondorDataReceived = fresh(nmea?.Age) || udpFresh;
+
+        var serial = engine?.Sources.FirstOrDefault(s => s is Runtime.Sources.SerialNmeaSource)?.Stats.Snapshot(now);
+        CheckCondorOutputs(new BridgeEngineView(engine is not null, fresh(nmea?.Age), udpFresh, fresh(engine?.SpectateInput.Snapshot(now).Age),
+            serial?.State == ChannelState.Error ? serial.Message : null), now);
 
         var warn = CondorRunning && _condorRunningBeforePort && !(nmea?.Count > 0);
         CondorWarning = warn
@@ -458,28 +481,50 @@ public sealed partial class MainViewModel : ObservableObject
             var clients = o.ClientCount;
             connected |= clients > 0;
             var profile = OutputEditor.PresetOptions.FirstOrDefault(p => p.Value == o.Settings.Preset)?.Label ?? "";
+            card.Port = o.Settings.Port.ToString(CultureInfo.InvariantCulture);
+            if (clients > 0 || snap.State == ChannelState.Error)
+                card.WaitingSince = null;
+            else
+                card.WaitingSince ??= now;
+            var waiting = card.WaitingSince is { } since ? now - since : TimeSpan.Zero;
+            var problem = "";
             switch (o.Settings.Kind)
             {
                 case OutputKind.TcpServer:
+                    card.Host = PrimaryAddress;
                     card.Address = $"{PrimaryAddress} : {o.Settings.Port}";
                     card.State = snap.State == ChannelState.Error ? snap.Message
-                        : clients == 0 ? "Wartet auf Verbindung" : clients == 1 ? "1 Gerät verbunden" : $"{clients} Geräte verbunden";
+                        : clients == 0 ? (waiting > TimeSpan.FromSeconds(60) ? $"Wartet auf Verbindung ({StatusTexts.Since(waiting)})" : "Wartet auf Verbindung")
+                        : clients == 1 ? "1 Gerät verbunden" : $"{clients} Geräte verbunden";
                     card.Instruction = $"Im Flugcomputer als „TCP-Client“ mit {PrimaryAddress}, Port {o.Settings.Port} verbinden.";
+                    if (snap.State == ChannelState.Error)
+                        problem = $"Port {o.Settings.Port} ist belegt oder gesperrt. Läuft Condor2NMEA ein zweites Mal?";
+                    else if (clients == 0 && CondorDataReceived && waiting > TimeSpan.FromMinutes(2))
+                        problem = FirewallBlocks
+                            ? "Kein Gerät erreicht den PC – die Windows-Firewall lässt die Verbindung noch nicht zu."
+                            : OnlyVirtualAddresses
+                                ? "Kein Gerät erreicht den PC – es gibt nur VPN-Adressen (z. B. Hamachi)."
+                                : "Kein Gerät verbunden. Häufige Ursachen: andere IP-Adresse, anderer Port, Gast-WLAN.";
                     break;
                 case OutputKind.TcpClient:
+                    card.Host = o.Settings.Host;
                     card.Address = $"→ {o.Settings.Host} : {o.Settings.Port}";
                     card.State = clients > 0 ? "Verbunden" : "Verbinde … (" + o.Connections.Split('–').Last().Trim() + ")";
                     card.Instruction = $"Im Flugcomputer einen „TCP-Port“ {o.Settings.Port} öffnen (Server).";
+                    if (clients == 0 && waiting > TimeSpan.FromMinutes(2))
+                        problem = $"{o.Settings.Host} antwortet nicht. Ist im Flugcomputer ein TCP-Port {o.Settings.Port} geöffnet?";
                     break;
                 default:
+                    card.Host = o.Settings.Host;
                     card.Address = $"→ {o.Settings.Host} : {o.Settings.Port} (UDP)";
                     card.State = snap.State == ChannelState.Error ? snap.Message : "Sendet";
                     card.Instruction = $"Im Flugcomputer einen „UDP-Port“ {o.Settings.Port} öffnen.";
                     break;
             }
             card.Instruction += "  Profil: " + profile;
+            card.Problem = problem;
             card.StatusBrush = HealthBrushes.For(snap.State == ChannelState.Error ? Health.Error
-                : clients != 0 ? Health.Good : Health.Waiting);
+                : clients != 0 || o.Settings.Kind == OutputKind.Udp ? Health.Good : Health.Waiting);
         }
         DeviceConnected = connected;
     }
@@ -503,34 +548,75 @@ public sealed partial class MainViewModel : ObservableObject
             : "Keine Position";
     }
 
+    [ObservableProperty] private string _heroActionText = "";
+    [ObservableProperty] private bool _hasHeroAction;
+    [ObservableProperty] private int _heroActionStep;
+    /// <summary>Overall state for the notification area icon.</summary>
+    [ObservableProperty] private Health _overallHealth = Health.Off;
+    private DateTime? _noDeviceSince;
+
+    [RelayCommand]
+    private void HeroAction() => OpenSetupAt(HeroActionStep);
+
+    private void SetHero(Health health, string title, string text, string action = "", int step = 0)
+    {
+        HeroTitle = title;
+        HeroText = text;
+        HeroBrush = HealthBrushes.For(health);
+        OverallHealth = health;
+        HeroActionText = action;
+        HeroActionStep = step;
+        HasHeroAction = action.Length > 0;
+    }
+
     private void UpdateHero(BridgeEngine? engine, DateTime now)
     {
+        _noDeviceSince = engine is not null && CondorDataReceived && !DeviceConnected ? _noDeviceSince ?? now : null;
         if (engine is null)
         {
-            HeroTitle = "Gestoppt";
-            HeroText = "Die Brücke ist angehalten. Mit „Starten“ beginnt Condor2NMEA, Condor-Daten zu empfangen und weiterzugeben.";
-            HeroBrush = HealthBrushes.For(Health.Off);
+            SetHero(Health.Off, "Gestoppt",
+                "Die Brücke ist angehalten. Mit „Starten“ beginnt Condor2NMEA, Condor-Daten zu empfangen und weiterzugeben.");
             return;
         }
         if (!CondorDataReceived)
         {
-            HeroTitle = "Warte auf Condor";
-            HeroText = CondorRunning
-                ? "Condor läuft, sendet aber noch keine Daten. Ist ein Flug gestartet und die NMEA-Ausgabe auf den virtuellen COM-Port gestellt?"
-                : "Starte Condor und einen Flug – die Daten erscheinen dann automatisch.";
-            HeroBrush = HealthBrushes.For(Health.Waiting);
+            if (Settings.Serial.Enabled && !ComPort.IsUsable)
+                SetHero(Health.Error, "com0com fehlt",
+                    "Ohne den Treiber com0com gibt es keinen virtuellen COM-Port für Condor. Die Einrichtung installiert ihn mit einem Klick.",
+                    "Einrichtung öffnen", 1);
+            else if (Settings.Serial.Enabled && !ComPort.PortReady)
+                SetHero(Health.Error, "Virtueller COM-Port fehlt",
+                    "Condor braucht einen COM-Port, über den es NMEA ausgeben kann. Die Einrichtung legt ihn an.",
+                    "Port einrichten", 2);
+            else if (!CondorRunning)
+                SetHero(Health.Waiting, "Warte auf Condor", "Condor läuft nicht. Starte Condor und einen Flug – die Daten erscheinen dann automatisch.");
+            else
+                SetHero(Health.Waiting, "Condor läuft, sendet aber nichts",
+                    $"Ist ein Flug gestartet? Falls ja: In Condor unter Setup › Options › NMEA output {ComPort.CondorPortName} wählen " +
+                    (UdpIniReady ? "und Condor neu starten." : "und die UDP-Ausgabe einrichten."),
+                    "Condor-Ausgaben prüfen", 3);
             return;
         }
         if (!DeviceConnected)
         {
-            HeroTitle = "Daten kommen an";
-            HeroText = "Condor sendet. Jetzt den Flugcomputer verbinden (siehe Ausgänge unten).";
-            HeroBrush = HealthBrushes.For(Health.Waiting);
+            var waited = _noDeviceSince is { } since ? now - since : TimeSpan.Zero;
+            if (waited > TimeSpan.FromMinutes(2) || FirewallBlocks)
+                SetHero(Health.Waiting, "Kein Flugcomputer verbunden",
+                    (waited > TimeSpan.FromMinutes(2) ? $"Condor sendet, aber {StatusTexts.Since(waited)} hat sich kein Gerät verbunden. " : "Condor sendet. ") +
+                    (FirewallBlocks ? "Die Windows-Firewall lässt Verbindungen von Handy oder Tablet noch nicht zu."
+                        : "Häufige Ursachen: falsche IP-Adresse, anderer Port, Gast-WLAN."),
+                    FirewallBlocks ? "Firewall freigeben" : "Verbindung prüfen", 5);
+            else
+                SetHero(Health.Waiting, "Daten kommen an",
+                    $"Condor sendet. Jetzt den Flugcomputer verbinden: IP-Adresse {PrimaryAddress}, Port siehe Ausgänge unten.");
             return;
         }
-        HeroTitle = "Alles verbunden";
-        HeroText = "Condor-Daten werden empfangen und an den Flugcomputer weitergegeben. Guten Flug!";
-        HeroBrush = HealthBrushes.For(Health.Good);
+        if (HasNmeaWarning)
+        {
+            SetHero(Health.Waiting, "Verbunden, aber ohne NMEA aus Condor", NmeaWarning, "Condor-Ausgaben prüfen", 3);
+            return;
+        }
+        SetHero(Health.Good, "Alles verbunden", "Condor-Daten werden empfangen und an den Flugcomputer weitergegeben. Guten Flug!");
     }
 
     // ================================================================== traffic
