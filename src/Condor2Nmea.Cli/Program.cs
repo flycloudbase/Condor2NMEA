@@ -2,6 +2,8 @@ using System.Globalization;
 using Condor2Nmea.Core.Config;
 using Condor2Nmea.Runtime;
 using Condor2Nmea.Runtime.CondorFiles;
+using Condor2Nmea.Runtime.Network;
+using Condor2Nmea.Runtime.Updates;
 using Condor2Nmea.Runtime.Sources;
 using Condor2Nmea.Runtime.VirtualCom;
 
@@ -36,6 +38,11 @@ try
             return await Com0com();
         case "udp-ini":
             return UdpIni();
+        case "firewall":
+            return await Firewall();
+        case "version":
+            Console.WriteLine(UpdateChecker.CurrentVersionText);
+            return 0;
         case "help":
         case "--help":
         case "-h":
@@ -64,6 +71,11 @@ Condor2NMEA – Condor 3 NMEA/UDP/Spectate → NMEA über TCP
         Baut aus Condor-Logs eine Wiedergabedatei.
   condor2nmea com0com list | create [COM-Nummer] | remove <index>
         Verwaltet virtuelle COM-Port-Paare (Windows, com0com muss installiert sein).
+  condor2nmea com0com download | install [COM-Nummer]
+        Lädt das signierte com0com 2.2.2.0 (x64) und prüft es; install installiert es und legt ein Port-Paar an.
+  condor2nmea firewall [--fix]
+        Zeigt, ob die Windows-Firewall Verbindungen zu den TCP-Ausgängen erlaubt; --fix legt die Regel an.
+  condor2nmea version
   condor2nmea udp-ini [--condor C:\Condor3] [--apply]
         Zeigt UDP.ini an bzw. aktiviert die empfohlenen Einstellungen.
 """);
@@ -137,6 +149,22 @@ async Task<int> Com0com()
     var settings = SettingsStore.Load(settingsPath);
     var mgr = new Com0comManager(settings.Com0com.InstallPath);
     var sub = argsList.Skip(1).FirstOrDefault() ?? "list";
+    if (sub is "download" or "install")
+    {
+        if (!Com0comDownloader.IsSupported)
+        {
+            Console.WriteLine($"Automatische Installation nur für 64-Bit-Windows. Download: {Com0comManager.DownloadUrl}");
+            return 1;
+        }
+        var setup = await Com0comDownloader.DownloadSetupAsync();
+        Console.WriteLine($"Geprüft: {setup}");
+        if (sub == "download")
+            return 0;
+        var number = argsList.Count > 2 ? int.Parse(argsList[2], CultureInfo.InvariantCulture) : ComPortRegistry.SuggestFreeComNumber();
+        var installed = await mgr.InstallAndCreatePairAsync(setup, number);
+        Console.WriteLine($"Installiert und angelegt: Condor → {installed.CondorPort}, Condor2NMEA liest {installed.AppPort}");
+        return 0;
+    }
     if (!mgr.IsInstalled)
     {
         Console.WriteLine($"com0com wurde nicht gefunden. Download: {Com0comManager.DownloadUrl}");
@@ -170,6 +198,31 @@ async Task<int> Com0com()
             Usage();
             return 2;
     }
+}
+
+async Task<int> Firewall()
+{
+    var settings = SettingsStore.Load(settingsPath);
+    var ports = settings.Outputs.Where(o => o.Enabled && o.Kind == OutputKind.TcpServer).Select(o => o.Port).ToList();
+    if (Flag("--fix"))
+    {
+        await FirewallManager.FixAsync(ports);
+        Console.WriteLine("Firewall-Regel angelegt.");
+    }
+    var status = await FirewallManager.CheckAsync();
+    if (status is null)
+    {
+        Console.WriteLine("Die Firewall konnte nicht abgefragt werden.");
+        return 1;
+    }
+    Console.WriteLine($"  Programm: {FirewallManager.ProgramPath}");
+    Console.WriteLine($"  Freigegebene Ports: {(status.AllowedPorts.Count == 0 ? "keine" : string.Join(", ", status.AllowedPorts.Order()))}");
+    Console.WriteLine($"  Sperrregeln für das Programm: {status.BlockRules}");
+    foreach (var p in status.Profiles)
+        Console.WriteLine($"  Netzwerk {p.InterfaceAlias}: {p.Category}");
+    var ok = status.Allows(ports);
+    Console.WriteLine(ok ? "  OK: Ports " + string.Join(", ", ports) + " sind erreichbar." : "  Nicht freigegeben: " + string.Join(", ", status.MissingPorts(ports)));
+    return ok ? 0 : 3;
 }
 
 int UdpIni()

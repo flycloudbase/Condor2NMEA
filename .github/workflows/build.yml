@@ -4,9 +4,12 @@ name: build
 # extra run (the checks of the pushed commit show up in the PR), and merging into main does not
 # rebuild code that was already built. Documentation-only changes are skipped; a run can always
 # be started by hand (Actions → build → Run workflow).
+# Pushing a tag like v0.2 builds that version and publishes it as a GitHub release (the app
+# shows a hint when a newer release exists). Path filters do not apply to tags.
 on:
   push:
     branches-ignore: [main]
+    tags: ['v*']
     paths-ignore:
       - '**.md'
       - 'docs/**'
@@ -20,19 +23,48 @@ concurrency:
 jobs:
   windows:
     runs-on: windows-latest
+    permissions:
+      contents: write # create the release for a tag
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: 8.0.x
+      - name: Version
+        shell: pwsh
+        run: |
+          # tag v0.2 → version 0.2.0; branch builds keep the version from Directory.Build.props
+          if ($env:GITHUB_REF_TYPE -eq 'tag') {
+            $v = $env:GITHUB_REF_NAME.TrimStart('v')
+            if ($v.Split('.').Count -eq 2) { $v += '.0' }
+            "VERSION_ARG=-p:Version=$v" >> $env:GITHUB_ENV
+          } else {
+            "VERSION_ARG=-p:ContinuousIntegrationBuild=true" >> $env:GITHUB_ENV
+          }
       - name: Build
-        run: dotnet build Condor2Nmea.sln -c Release
+        run: dotnet build Condor2Nmea.sln -c Release ${{ env.VERSION_ARG }}
       - name: Test
         run: dotnet test tests/Condor2Nmea.Tests -c Release --no-build
       - name: Publish desktop app
-        run: dotnet publish src/Condor2Nmea.App -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -o publish/app
+        run: dotnet publish src/Condor2Nmea.App -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true ${{ env.VERSION_ARG }} -o publish/app
       - name: Publish command line tool
-        run: dotnet publish src/Condor2Nmea.Cli -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -o publish/cli
+        run: dotnet publish src/Condor2Nmea.Cli -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true ${{ env.VERSION_ARG }} -o publish/cli
+      - name: Firewall check and rule (runs the PowerShell scripts of the app)
+        shell: pwsh
+        run: |
+          publish/cli/condor2nmea.exe version
+          publish/cli/condor2nmea.exe firewall
+          if ($LASTEXITCODE -notin 0, 3) { Write-Error "firewall check failed ($LASTEXITCODE)"; exit 1 }
+          publish/cli/condor2nmea.exe firewall --fix
+          if ($LASTEXITCODE -ne 0) { Write-Error "firewall rule failed ($LASTEXITCODE)"; exit 1 }
+      - name: com0com download, install and port pair (informational)
+        if: github.ref_type != 'tag'
+        continue-on-error: true
+        timeout-minutes: 8
+        shell: pwsh
+        run: |
+          publish/cli/condor2nmea.exe com0com install 9
+          publish/cli/condor2nmea.exe com0com list
       - name: UI smoke test (open every page with demo data, take screenshots)
         shell: pwsh
         run: |
@@ -57,3 +89,13 @@ jobs:
             publish/app/Condor2NMEA.exe
             publish/cli/condor2nmea.exe
             README.md
+      - name: Publish release (tags only)
+        if: github.ref_type == 'tag'
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          Compress-Archive -Path publish/app/Condor2NMEA.exe, publish/cli/condor2nmea.exe, README.md -DestinationPath Condor2NMEA-win-x64.zip
+          gh release view $env:GITHUB_REF_NAME *> $null
+          if ($LASTEXITCODE -ne 0) { gh release create $env:GITHUB_REF_NAME --title $env:GITHUB_REF_NAME --generate-notes --prerelease }
+          gh release upload $env:GITHUB_REF_NAME Condor2NMEA-win-x64.zip --clobber

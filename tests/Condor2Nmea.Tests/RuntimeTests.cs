@@ -24,14 +24,24 @@ public class RuntimeTests
     }
 
     [Fact]
-    public void SetupcScriptRunsFromTheInstallFolderAndCapturesOutput()
+    public void SetupcScriptRunsFromTheInstallFolder()
     {
-        var script = Com0comManager.BuildScript(@"C:\Program Files (x86)\com0com", "--silent install PortName=COM9 -",
-            @"C:\ProgramData\Condor2NMEA\setupc\out.txt", @"C:\ProgramData\Condor2NMEA\setupc\exit.txt");
-        var lines = script.Split("\r\n");
+        var lines = Com0comManager.BuildScript(@"C:\Program Files (x86)\com0com", "--silent install PortName=COM9 -").Split("\r\n");
         Assert.Contains(@"cd /d ""C:\Program Files (x86)\com0com""", lines);
-        Assert.Contains(@"setupc.exe --silent install PortName=COM9 - > ""C:\ProgramData\Condor2NMEA\setupc\out.txt"" 2>&1", lines);
-        Assert.Contains(@"echo %ERRORLEVEL% > ""C:\ProgramData\Condor2NMEA\setupc\exit.txt""", lines);
+        Assert.Contains("setupc.exe --silent install PortName=COM9 -", lines);
+        Assert.Contains("exit /b %ERRORLEVEL%", lines);
+    }
+
+    [Fact]
+    public void InstallScriptInstallsSilentlyThenCreatesThePair()
+    {
+        var lines = Com0comManager.BuildInstallScript(@"C:\ProgramData\Condor2NMEA\com0com\setup.exe",
+            @"C:\Program Files (x86)\com0com", 9).Split("\r\n");
+        // /D must be the last argument and must not be quoted (NSIS)
+        Assert.Contains(@"start """" /wait ""C:\ProgramData\Condor2NMEA\com0com\setup.exe"" /S /D=C:\Program Files (x86)\com0com", lines);
+        var install = Array.FindIndex(lines, l => l.StartsWith("start", StringComparison.Ordinal));
+        var pair = Array.IndexOf(lines, "setupc.exe --silent install PortName=COM9 -");
+        Assert.True(install >= 0 && pair > install);
     }
 
     [Theory]
