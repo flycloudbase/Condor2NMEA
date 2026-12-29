@@ -1,6 +1,7 @@
 using System.ComponentModel;
 using System.Diagnostics;
 using System.Text;
+using Condor2Nmea.Core.Config;
 
 namespace Condor2Nmea.Runtime.Elevation;
 
@@ -9,13 +10,13 @@ public sealed record ElevatedResult(int ExitCode, string Output);
 
 /// <summary>
 /// Runs a batch or PowerShell script with administrator rights (one UAC prompt) and returns its output and exit
-/// code. The script lives in %ProgramData%\Condor2NMEA\elevated: readable for the user and writable for the elevated
+/// code. The script lives in %ProgramData%\(program)\elevated: readable for the user and writable for the elevated
 /// process, also when UAC asks for another administrator account (the user's %TEMP% would not be accessible then).
 /// </summary>
 public static class ElevatedRunner
 {
     public static string WorkDirectory =>
-        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData), "Condor2NMEA", "elevated");
+        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData), Product.Name, "elevated");
 
     /// <summary>
     /// Runs <paramref name="batchBody"/> (cmd syntax) elevated. stdout/stderr of the whole script go to the result.

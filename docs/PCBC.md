@@ -1,6 +1,7 @@
 # `$PCBC` – Satzfamilie für Condor-Daten
 
-`$PCBC` ist eine herstellerspezifische NMEA-0183-Satzfamilie von Condor2NMEA. Sie überträgt alles, was der
+`$PCBC` ist eine herstellerspezifische NMEA-0183-Satzfamilie von Condor2NMEA. Auch Xplane2nmea, das Schwesterprogramm für
+X-Plane 12, sendet sie (siehe [Mit X-Plane 12](#mit-x-plane-12)). Sie überträgt alles, was der
 Flugsimulator Condor 3 über das eigene Flugzeug und das Rennen weiß und was in GPS-, LXWP- und
 FLARM-Sätzen keinen Platz hat. Gedacht ist sie für [Cloudbase](https://github.com/flycloudbase/cloudbase). Jedes
 andere Programm kann sie gefahrlos ignorieren, weil sie die Standardsätze nicht verändert.
@@ -149,8 +150,8 @@ Das eigene Flugzeug kommt aus Spectate.json:
 |---|---|---|---|---|---|
 | 0 | Untertyp | `INFO` | | | |
 | 1 | Version | `1` | | | |
-| 2 | Simulator | Text | | `Condor`, `X-Plane` | gewählter Simulator |
-| 3 | Software | Text | 24 | `Condor2NMEA 0.1.0` | Condor2NMEA |
+| 2 | Simulator | Text | | `Condor`, `X-Plane` | Condor2NMEA oder Xplane2nmea |
+| 3 | Software | Text | 24 | `Condor2NMEA 0.1.0`, `Xplane2nmea 0.2.0` | Name und Version des Programms |
 | 4 | Wettbewerbskennung | Text | 8 | `CG` | Spectate `CN` |
 | 5 | Kennzeichen | Text | 12 | `D-KECG` | Spectate `RN` |
 | 6 | Muster | Text | 20 | `Ventus3-18` | Spectate `plane` |
@@ -240,12 +241,14 @@ Der Knopf „UDP-Ausgabe einrichten“ in Condor2NMEA setzt `Enabled`, `Extended
 
 ## Mit X-Plane 12
 
-Die Sätze sind dieselben, die Einheiten und Vorzeichen auch. Unterschiede:
+Diese Sätze sendet Xplane2nmea. Aufbau, Einheiten und Vorzeichen sind dieselben. Unterschiede:
 
-- `INFO`: Feld 2 ist `X-Plane`, gefüllt sind sonst nur Kennzeichen (5) und Muster (6).
-- `DATA`: E-Vario, Integrator, MacCready, Klappen und Turbulenz bleiben leer. Netto kommt nur, wenn es in den Einstellungen
-  eingeschaltet ist (experimentell). Feld 7 ist die reine Steigrate, Feld 5 (TE) berechnet Condor2NMEA daraus und aus der TAS.
+- `INFO`: Feld 2 ist `X-Plane`, Feld 3 z. B. `Xplane2nmea 0.2.0`, gefüllt sind sonst nur Kennzeichen (5) und Muster (6).
+- `DATA`: E-Vario, Integrator, MacCready und Turbulenz bleiben leer. Netto kommt nur, wenn es in den Einstellungen
+  eingeschaltet ist (experimentell). Feld 7 ist die reine Steigrate, Feld 5 (TE) berechnet Xplane2nmea daraus und aus der TAS.
   Wasser kommt erst, sobald etwas an Bord war. „Am Boden“ meldet X-Plane selbst.
+- Klappen (Feld 18): Raste des Klappenhebels, 0 = erste Stellung, aus `flap_handle_request_ratio` × `acf_flap_detents`. Leer bei
+  Flugzeugen ohne Klappen.
 - `EVENT` gibt es nicht.
 
 ## Offene Punkte
@@ -258,4 +261,4 @@ Die Sätze sind dieselben, die Einheiten und Vorzeichen auch. Unterschiede:
 | Datum | Untertyp | Version | Änderung |
 |---|---|---|---|
 | 14.11.2026 | `DATA`, `INFO`, `EVENT` | 1 | erste Fassung |
-| 29.12.2026 | `INFO` | 1 | Feld 2 kann auch `X-Plane` sein |
+| 29.12.2026 | `INFO` | 1 | Feld 2 kann auch `X-Plane` sein, Feld 3 auch `Xplane2nmea …` |

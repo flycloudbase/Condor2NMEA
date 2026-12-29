@@ -2,7 +2,9 @@
 
 Windows-Programm, das **alle Datenquellen von Condor 3** zusammenführt und als sauberes NMEA per TCP/UDP an
 XCSoar, LK8000, SeeYou Navigator & Co. weitergibt – inklusive **eigenem virtuellem COM-Port** (über com0com),
-sodass HW VSP3 o. ä. nicht mehr nötig ist. Alternativ liest es **X-Plane 12** direkt über das Netzwerk, siehe [X-Plane 12](#x-plane-12).
+sodass HW VSP3 o. ä. nicht mehr nötig ist.
+
+Du fliegst **X-Plane 12**? Dafür gibt es das Schwesterprogramm [**Xplane2nmea**](#xplane2nmea-für-x-plane-12) für Windows und Mac.
 
 | Eingang | Woher | Was |
 |---|---|---|
@@ -49,29 +51,6 @@ Beim **Minimieren** wandert Condor2NMEA in den Infobereich neben der Uhr und arb
 Zustand (grün: alles verbunden, gelb: wartet, rot: Problem, grau: gestoppt). Fenstergröße und -position merkt sich das Programm.
 Beim Start fragt es GitHub, ob es eine neuere Version gibt, und zeigt dann einen Hinweis (abschaltbar unter *Einstellungen → Programm*).
 
-### X-Plane 12
-
-In der **Einrichtung** (oder unter *Einstellungen → Simulator*) **X-Plane 12** wählen. Treiber, COM-Port und Plugin sind nicht nötig:
-Condor2NMEA fragt die Werte über X-Planes eingebaute UDP-Schnittstelle ab (RREF, Port 49000).
-
-1. In X-Plane unter *Einstellungen → Netzwerk* eingehende Verbindungen erlauben („Accept incoming connections“). In der Datenausgabe
-   ist nichts einzustellen.
-2. Flug laden. Condor2NMEA erkennt X-Plane auch dann, wenn es später gestartet oder neu gestartet wird.
-3. Flugcomputer wie bei Condor verbinden, in XCSoar ebenfalls mit dem Treiber **Condor Soaring Simulator 3**.
-
-Läuft X-Plane auf einem anderen Computer, dessen IP-Adresse unter *Einstellungen → X-Plane* eintragen.
-
-| Wert | Quelle in X-Plane |
-|---|---|
-| Position, Höhe über Meer, Kurs und Geschwindigkeit über Grund, IAS, TAS, Lage, G-Last, Höhe über Grund, Wind, Funkfrequenz, Uhrzeit | Datarefs, 10 Hz (Frequenz und Uhrzeit 1 Hz) |
-| TE-Vario | aus Steigrate und TAS berechnet |
-| Wasserballast | abwerfbare Last (`m_jettison`), erst sobald etwas an Bord war |
-| Verkehr als FLARM-Ziele | X-Planes TCAS-Ziele: KI-Flugzeuge, LiveTraffic, Online-Netzwerke; höchstens 30, Flugzeugtyp „unbekannt“ |
-| Netto | experimentell, ab Werk aus: X-Planes Vertikalwind am Flugzeug. Ob er die Thermik enthält, ist nicht dokumentiert. |
-
-MacCready, Wölbklappenstellung, Rennstand und Meldungen gibt es mit X-Plane nicht. Ausgänge mit „Condor-NMEA unverändert“ senden bei
-X-Plane erzeugte GPS- und LXWP0-Sätze.
-
 ### Flugcomputer erreicht den PC nicht
 
 Zeigt der Ausgang „Wartet auf Verbindung“, lauscht Condor2NMEA bereits; dann liegt es fast immer am Netzwerk:
@@ -94,7 +73,7 @@ Das eigene Flugzeug wird über `"selected":"True"` in Spectate.json erkannt oder
 ## Kommandozeile
 
 ```
-condor2nmea run [--settings datei] [--replay aufnahme.c2nrec] [--speed 4] [--out] [--xplane]
+condor2nmea run [--settings datei] [--replay aufnahme.c2nrec] [--speed 4] [--out]
 condor2nmea com0com list | create [COM-Nummer] | remove <index>
 condor2nmea com0com download | install [COM-Nummer]
 condor2nmea firewall [--fix]
@@ -107,20 +86,73 @@ condor2nmea default-settings
 Einstellungen liegen in `%APPDATA%\Condor2NMEA\settings.json`. Mit *Aufzeichnung* werden alle Eingangsdaten in
 `%APPDATA%\Condor2NMEA\recordings\*.c2nrec` gespeichert und lassen sich mit `--replay` ohne Condor abspielen.
 
+## Xplane2nmea für X-Plane 12
+
+<img src="assets/xplane2nmea/icon-256.png" width="48" align="left" alt=""> Xplane2nmea gibt die Flugdaten aus **X-Plane 12** im selben Format an XCSoar, LK8000, Cloudbase & Co. weiter. Es läuft unter
+**Windows 10/11** und **macOS ab Version 12**. Treiber, COM-Port und Plugin sind nicht nötig: Es fragt die Werte über X-Planes
+eingebaute UDP-Schnittstelle ab (RREF, Port 49000).
+
+### Installieren
+
+| System | Datei | Erster Start |
+|---|---|---|
+| Windows | `Xplane2nmea-win-x64.zip` | `Xplane2nmea.exe` starten |
+| Mac mit Apple-Prozessor (M1 und neuer) | `Xplane2nmea-mac-arm64.zip` | siehe unten |
+| Mac mit Intel-Prozessor | `Xplane2nmea-mac-x64.zip` | siehe unten |
+
+**Erster Start auf dem Mac:** Das Programm ist nicht von Apple beglaubigt, deshalb blockiert macOS den ersten Start.
+
+1. ZIP-Datei öffnen, `Xplane2nmea` in den Ordner *Programme* ziehen und starten. Die Meldung mit *Fertig* schließen.
+2. *Systemeinstellungen → Datenschutz & Sicherheit* öffnen, nach unten scrollen und bei „Xplane2nmea“ auf *Dennoch öffnen* klicken.
+3. Fragt macOS nach eingehenden Netzwerkverbindungen oder dem lokalen Netzwerk: *Erlauben*.
+
+### Einrichten
+
+1. In X-Plane unter *Einstellungen → Netzwerk* eingehende Verbindungen erlauben („Accept incoming connections“). In der Datenausgabe
+   ist nichts einzustellen. Dann einen Flug laden. Xplane2nmea erkennt X-Plane auch, wenn es später gestartet wird.
+2. In XCSoar *Konfiguration → Geräte → Gerät A*: Port **TCP-Client**, die angezeigte IP-Adresse, Port **4353**, Treiber
+   **Condor Soaring Simulator 3** (er passt auch für X-Plane). Cloudbase verbindet sich mit Port **4354**.
+
+Läuft X-Plane auf einem anderen Computer, dessen IP-Adresse unter *Einstellungen → X-Plane* eintragen. Findet der Flugcomputer den
+Computer nicht, hilft [dieser Abschnitt](#flugcomputer-erreicht-den-pc-nicht). Condor2NMEA und Xplane2nmea benutzen dieselben Ports
+und können deshalb nicht gleichzeitig laufen.
+
+### Was übertragen wird
+
+| Wert | Quelle in X-Plane |
+|---|---|
+| Position, Höhe über Meer, Kurs und Geschwindigkeit über Grund, IAS, TAS, Lage, G-Last, Höhe über Grund, Wind, Funkfrequenz, Uhrzeit | Datarefs, 10 Hz (Frequenz und Uhrzeit 1 Hz) |
+| TE-Vario | aus Steigrate und TAS berechnet |
+| Wölbklappenstellung | Raste des Klappenhebels, 0 = erste Stellung: `flap_handle_request_ratio` × `acf_flap_detents`. Leer bei Flugzeugen ohne Klappen. Flugzeuge, die ihre Klappen mit einem eigenen Plugin steuern, melden sie eventuell nicht. |
+| Wasserballast | abwerfbare Last (`m_jettison`), erst sobald etwas an Bord war |
+| Verkehr als FLARM-Ziele | X-Planes TCAS-Ziele: KI-Flugzeuge, LiveTraffic, Online-Netzwerke; höchstens 30, Flugzeugtyp „unbekannt“ |
+| Netto | experimentell, ab Werk aus: X-Planes Vertikalwind am Flugzeug. Ob er die Thermik enthält, ist nicht dokumentiert. |
+
+Alle Datarefs stehen in X-Planes [amtlicher Liste](https://developer.x-plane.com/datarefs/). MacCready, Rennstand und Meldungen gibt es
+mit X-Plane nicht.
+
+Einstellungen und Aufzeichnungen liegen unter Windows in `%APPDATA%\Xplane2nmea`, auf dem Mac in
+`~/Library/Application Support/Xplane2nmea`. `condor2nmea run --replay` spielt auch Aufzeichnungen aus Xplane2nmea ab.
+
 ## Bauen
 
 ```
 dotnet build Condor2Nmea.sln
 dotnet test tests/Condor2Nmea.Tests
 dotnet publish src/Condor2Nmea.App -c Release -r win-x64 --self-contained -p:PublishSingleFile=true
+dotnet publish src/Xplane2Nmea.App -c Release -r win-x64 --self-contained -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true
 ```
 
-Condor2NMEA ist ein reines Windows-Programm (.NET 8, WPF mit [WPF-UI](https://github.com/lepoco/wpfui) im Fluent-Design).
-GitHub Actions baut bei jedem Push auf einen Arbeitsbranch (nicht beim Öffnen eines PRs, nicht beim Merge auf `main`, nicht bei reinen Doku-Änderungen) und stellt `Condor2NMEA.exe` und `condor2nmea.exe` als Artefakt bereit. Von Hand startbar unter Actions → build → Run workflow.
+Auf einem Mac baut `packaging/macos/bundle.sh arm64 publish` (oder `x64`) das Programm `Xplane2nmea.app` samt ZIP-Datei. Tests und
+Xplane2nmea lassen sich auf Windows, macOS und Linux bauen, Condor2NMEA nur auf Windows.
+
+Condor2NMEA ist ein reines Windows-Programm (.NET 8, WPF mit [WPF-UI](https://github.com/lepoco/wpfui) im Fluent-Design),
+Xplane2nmea benutzt .NET 8 und [Avalonia](https://avaloniaui.net), weil WPF nicht auf dem Mac läuft.
+GitHub Actions baut bei jedem Push auf einen Arbeitsbranch (nicht beim Öffnen eines PRs, nicht beim Merge auf `main`, nicht bei reinen Doku-Änderungen) und stellt `Condor2NMEA.exe`, `condor2nmea.exe` und Xplane2nmea für Windows und Mac als Artefakte bereit. Von Hand startbar unter Actions → build → Run workflow.
 
 **Release:** Ein Tag wie `v0.2` (`git tag v0.2 && git push origin v0.2`) baut genau diese Version und veröffentlicht
-`Condor2NMEA-win-x64.zip` als GitHub-Release (Vorabversion; existiert das Release schon, wird nur die ZIP-Datei ersetzt).
-Die App zeigt dann bei allen Nutzern mit älterer Version einen Hinweis auf das neue Release.
+die ZIP-Dateien beider Programme als GitHub-Release (Vorabversion; existiert das Release schon, werden nur die ZIP-Dateien ersetzt).
+Beide Programme zeigen dann bei allen Nutzern mit älterer Version einen Hinweis auf das neue Release.
 
 ## Projektstruktur
 
@@ -128,8 +160,10 @@ Die App zeigt dann bei allen Nutzern mit älterer Version einen Hinweis auf das 
 src/Condor2Nmea.Core      Parser (NMEA, UDP, Spectate, X-Plane), Datenfusion, Verkehr, Satz-Generatoren, Einstellungen
 src/Condor2Nmea.Runtime   Quellen (COM, UDP, Spectate, X-Plane), Ausgänge (TCP-Server/-Client, UDP), Engine, com0com, UDP.ini
 src/Condor2Nmea.Cli       Kommandozeile
-src/Condor2Nmea.App       WPF-Oberfläche
-assets/                   App-Icon als SVG (icon-small.svg für 16–24 px); daraus erzeugt: App/Assets/Condor2NMEA.ico
+src/Condor2Nmea.App       Condor2NMEA: WPF-Oberfläche
+src/Xplane2Nmea.App       Xplane2nmea: Avalonia-Oberfläche für Windows und macOS
+packaging/macos/          Paket für den Mac
+assets/                   App-Icon als SVG (icon-small.svg für 16–24 px); daraus erzeugt: App/Assets/Condor2NMEA.ico; xplane2nmea/ für Xplane2nmea
 tests/                    xUnit-Tests mit (anonymisierten) echten Condor-3-Mitschnitten und einem nachgebildeten X-Plane
 docs/PLAN.md              Entwurf
 ```

@@ -1,0 +1,117 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:Xplane2Nmea.App.ViewModels"
+             x:Class="Xplane2Nmea.App.Views.OverviewPage"
+             x:DataType="vm:MainViewModel">
+    <ScrollViewer>
+        <StackPanel Margin="32,24" MaxWidth="1200">
+            <TextBlock Classes="title" Text="Übersicht" />
+            <TextBlock Classes="subtitle" Text="Xplane2nmea gibt die Daten aus X-Plane 12 als NMEA an deinen Flugcomputer weiter." />
+
+            <Border Classes="card" Margin="0,0,0,12" IsVisible="{Binding HasUpdate}">
+                <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8">
+                    <TextBlock Text="{Binding UpdateText}" VerticalAlignment="Center" />
+                    <Button Grid.Column="1" Classes="accent" Content="Zur neuen Version" Command="{Binding OpenUpdateCommand}" />
+                    <Button Grid.Column="2" Content="Später" Command="{Binding DismissUpdateCommand}" />
+                </Grid>
+            </Border>
+
+            <Border Classes="card" Padding="22,18">
+                <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="16">
+                    <Ellipse Classes="dot" Classes.good="{Binding Hero.IsGood}" Classes.wait="{Binding Hero.IsWaiting}" Classes.error="{Binding Hero.IsError}"
+                             Width="16" Height="16" VerticalAlignment="Top" Margin="0,7,0,0" />
+                    <StackPanel Grid.Column="1" Spacing="4">
+                        <TextBlock FontSize="21" FontWeight="SemiBold" Text="{Binding Hero.Title}" />
+                        <TextBlock Foreground="{DynamicResource SecondaryBrush}" Text="{Binding Hero.Text}" />
+                        <Button Content="Einrichtung öffnen" Margin="0,8,0,0" IsVisible="{Binding Hero.OffersSetup}" Command="{Binding ShowSetupCommand}" />
+                        <TextBlock Classes="caption" Margin="0,6,0,0" Text="{Binding PositionText}" />
+                    </StackPanel>
+                    <Button Grid.Column="2" Content="{Binding StartStopText}" Command="{Binding StartStopCommand}" Classes.accent="{Binding !IsRunning}"
+                            MinWidth="110" HorizontalContentAlignment="Center" VerticalAlignment="Center" />
+                </Grid>
+            </Border>
+
+            <Border Classes="alarm" Margin="0,12,0,0" IsVisible="{Binding HasCollisionWarning}">
+                <TextBlock FontWeight="SemiBold" Text="{Binding CollisionText}" />
+            </Border>
+
+            <TextBlock Classes="section" Text="Flugdaten" />
+            <ItemsControl ItemsSource="{Binding Instruments}">
+                <ItemsControl.ItemsPanel>
+                    <ItemsPanelTemplate><UniformGrid Columns="4" ColumnSpacing="10" RowSpacing="10" /></ItemsPanelTemplate>
+                </ItemsControl.ItemsPanel>
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate x:DataType="vm:InstrumentTile">
+                        <Border Classes="card" ToolTip.Tip="{Binding ToolTip}">
+                            <StackPanel Spacing="4">
+                                <TextBlock Classes="caption" Text="{Binding Title}" />
+                                <StackPanel Orientation="Horizontal" Spacing="6">
+                                    <TextBlock FontSize="26" FontWeight="SemiBold" TextWrapping="NoWrap" Text="{Binding Value}" />
+                                    <TextBlock Classes="caption" VerticalAlignment="Bottom" Margin="0,0,0,5" Text="{Binding Unit}" />
+                                </StackPanel>
+                            </StackPanel>
+                        </Border>
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
+
+            <TextBlock Classes="section" Margin="0,24,0,10" Text="Eingänge aus X-Plane" />
+            <ItemsControl ItemsSource="{Binding SourceCards}">
+                <ItemsControl.ItemsPanel>
+                    <ItemsPanelTemplate><UniformGrid Columns="2" ColumnSpacing="10" /></ItemsPanelTemplate>
+                </ItemsControl.ItemsPanel>
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate x:DataType="vm:SourceCard">
+                        <Border Classes="card">
+                            <StackPanel Spacing="4">
+                                <Grid ColumnDefinitions="*,Auto">
+                                    <TextBlock Classes="card" Text="{Binding Title}" />
+                                    <TextBlock Grid.Column="1" Classes="caption" VerticalAlignment="Center" Text="{Binding Rate}" />
+                                </Grid>
+                                <StackPanel Orientation="Horizontal" Spacing="8" Margin="0,6,0,0">
+                                    <Ellipse Classes="dot" Classes.good="{Binding IsGood}" Classes.wait="{Binding IsWaiting}" Classes.error="{Binding IsError}" />
+                                    <TextBlock FontWeight="SemiBold" Text="{Binding State}" />
+                                </StackPanel>
+                                <TextBlock Classes="caption" Text="{Binding Detail}" />
+                                <TextBlock Classes="caption" Margin="0,6,0,0" Text="{Binding Hint}" />
+                            </StackPanel>
+                        </Border>
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
+
+            <TextBlock Classes="section" Margin="0,24,0,10" Text="Ausgänge zum Flugcomputer" />
+            <TextBlock Classes="caption" IsVisible="{Binding !IsRunning}" Text="Starte die Brücke, um die Ausgänge zu sehen." />
+            <ItemsControl ItemsSource="{Binding OutputCards}">
+                <ItemsControl.ItemsPanel>
+                    <ItemsPanelTemplate><StackPanel Spacing="10" /></ItemsPanelTemplate>
+                </ItemsControl.ItemsPanel>
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate x:DataType="vm:OutputCard">
+                        <Border Classes="card">
+                            <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="18">
+                                <StackPanel Spacing="4">
+                                    <TextBlock Classes="card" Text="{Binding Name}" />
+                                    <StackPanel Orientation="Horizontal" Spacing="8" Margin="0,2,0,0">
+                                        <Ellipse Classes="dot" Classes.good="{Binding IsGood}" Classes.wait="{Binding IsWaiting}" Classes.error="{Binding IsError}" />
+                                        <TextBlock Text="{Binding State}" />
+                                    </StackPanel>
+                                    <TextBlock Classes="caption" Text="{Binding Instruction}" />
+                                    <TextBlock Foreground="{DynamicResource ErrorBrush}" IsVisible="{Binding HasProblem}" Text="{Binding Problem}" />
+                                </StackPanel>
+                                <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                                    <TextBlock Classes="caption" Text="IP-Adresse" />
+                                    <TextBlock Classes="address" Text="{Binding Host}" />
+                                </StackPanel>
+                                <StackPanel Grid.Column="2" VerticalAlignment="Center">
+                                    <TextBlock Classes="caption" Text="Port" />
+                                    <TextBlock Classes="address" Text="{Binding Port}" />
+                                </StackPanel>
+                            </Grid>
+                        </Border>
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
+        </StackPanel>
+    </ScrollViewer>
+</UserControl>

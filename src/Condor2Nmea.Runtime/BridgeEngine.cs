@@ -446,8 +446,8 @@ public sealed class BridgeEngine : IInputSink, IAsyncDisposable
 
     // ------------------------------------------------------------------ $PCBC (Cloudbase)
 
-    public static string SoftwareName { get; } =
-        "Condor2NMEA " + (typeof(BridgeEngine).Assembly.GetName().Version?.ToString(3) ?? "");
+    public static string SoftwareName =>
+        Product.Name + " " + (typeof(BridgeEngine).Assembly.GetName().Version?.ToString(3) ?? "");
 
     private DateTime _nextCloudbaseInfo;
     private HashSet<string> _hudSeen = new(StringComparer.Ordinal);

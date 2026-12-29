@@ -156,6 +156,10 @@ public sealed class XPlaneDecoder
         // zero also means "no tank": only report it after there was water on board
         if (Get(XPlaneDatarefs.Jettison) is { } water && (_hadBallast |= water > 0.5))
             Set(s.WaterBallast, water);
+        // number of the notch like in Condor, 0 = first notch. With flaps set between two notches the nearer one counts.
+        if (Get(XPlaneDatarefs.HasFlaps) > 0.5 && Get(XPlaneDatarefs.FlapDetents) is { } detents and >= 1 &&
+            Get(XPlaneDatarefs.FlapHandle) is { } handle)
+            s.Set(s.Flaps, (int)Math.Round(Math.Clamp(handle, 0, 1) * detents, MidpointRounding.AwayFromZero), now, src);
         if (Get(XPlaneDatarefs.Com1) is { } kHz and > 100_000)
             Set(s.RadioFrequency, kHz / 1000);
 
@@ -207,7 +211,7 @@ public sealed class XPlaneDecoder
         switch (name)
         {
             case XPlaneDatarefs.TargetId:
-                var id = v is > 0 and <= 0xFFFFFF ? (uint)v : 0;
+                var id = AircraftId(v, slot);
                 if (id != t.Id)
                     _targets[slot] = new Target { Id = id }; // another aircraft took over the slot
                 break;
@@ -221,6 +225,19 @@ public sealed class XPlaneDecoder
             case XPlaneDatarefs.TargetSpeed: t.Speed = v; break;
             case XPlaneDatarefs.TargetTrack: t.Track = GeoMath.NormalizeDegrees(v); break;
         }
+    }
+
+    /// <summary>
+    /// 24-bit id of a target. Traffic plugins mark ids of real aircraft with bit 31. As a number that is -2^31 + id, and
+    /// X-Plane's floating point reply then has lost the last 7 bits: fill them with the slot, so that ids stay different.
+    /// </summary>
+    internal static uint AircraftId(double value, int slot)
+    {
+        const double bit31 = 2147483648;
+        if (value is > 0 and <= 0xFFFFFF)
+            return (uint)value;
+        var id = value < 0 ? value + bit31 : value - bit31;
+        return id is >= 0 and <= 0x1000000 ? ((uint)id & 0xFFFF80) | (uint)slot : 0;
     }
 
     /// <summary>The current traffic if anything changed since the last call, otherwise null.</summary>

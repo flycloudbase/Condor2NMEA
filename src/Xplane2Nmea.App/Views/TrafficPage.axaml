@@ -1,0 +1,73 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:Xplane2Nmea.App.ViewModels"
+             xmlns:c="using:Xplane2Nmea.App.Controls"
+             x:Class="Xplane2Nmea.App.Views.TrafficPage"
+             x:DataType="vm:MainViewModel">
+    <Grid Margin="32,24" RowDefinitions="Auto,Auto,Auto,*">
+        <TextBlock Classes="title" Text="Verkehr" />
+        <TextBlock Grid.Row="1" Classes="subtitle" Text="{Binding TrafficInfo}" />
+        <Border Grid.Row="2" Classes="alarm" Margin="0,0,0,12" IsVisible="{Binding HasCollisionWarning}">
+            <TextBlock FontWeight="SemiBold" Text="{Binding CollisionText}" />
+        </Border>
+        <Grid Grid.Row="3" ColumnDefinitions="5*,6*" ColumnSpacing="12">
+            <Border Classes="card">
+                <Grid RowDefinitions="Auto,*,Auto" RowSpacing="10">
+                    <Grid ColumnDefinitions="*,Auto">
+                        <TextBlock Classes="card" VerticalAlignment="Center" Text="Radar (Norden oben)" />
+                        <ComboBox Grid.Column="1" Width="100" ItemsSource="{x:Static vm:MainViewModel.RangeOptions}" SelectedItem="{Binding Range}" />
+                    </Grid>
+                    <c:RadarView Grid.Row="1" Targets="{Binding RadarTargets}" RangeKm="{Binding Range.Value}"
+                                 Foreground="{DynamicResource TextBrush}" OwnBrush="{DynamicResource AccentBrush}"
+                                 HorizontalAlignment="Center" VerticalAlignment="Center" />
+                    <StackPanel Grid.Row="2" Orientation="Horizontal" Spacing="6" HorizontalAlignment="Center">
+                        <Ellipse Width="10" Height="10" Fill="{x:Static c:RadarView.Above}" />
+                        <TextBlock Classes="caption" Margin="0,0,10,0" Text="höher" />
+                        <Ellipse Width="10" Height="10" Fill="{x:Static c:RadarView.Level}" />
+                        <TextBlock Classes="caption" Margin="0,0,10,0" Text="±50 m" />
+                        <Ellipse Width="10" Height="10" Fill="{x:Static c:RadarView.Below}" />
+                        <TextBlock Classes="caption" Text="tiefer" />
+                    </StackPanel>
+                </Grid>
+            </Border>
+            <Border Grid.Column="1" Classes="card">
+                <Panel>
+                    <DockPanel IsVisible="{Binding HasTraffic}">
+                        <Grid DockPanel.Dock="Top" ColumnDefinitions="*,64,50,70,72,70" Margin="0,0,0,8">
+                            <TextBlock Classes="caption" Text="Kennung" />
+                            <TextBlock Grid.Column="1" Classes="caption" TextAlignment="Right" Text="Entf." />
+                            <TextBlock Grid.Column="2" Classes="caption" TextAlignment="Right" Text="Peil." />
+                            <TextBlock Grid.Column="3" Classes="caption" TextAlignment="Right" Text="Δ Höhe" />
+                            <TextBlock Grid.Column="4" Classes="caption" TextAlignment="Right" Text="Fahrt" />
+                            <TextBlock Grid.Column="5" Classes="caption" TextAlignment="Right" Text="Vario" />
+                        </Grid>
+                        <ScrollViewer>
+                            <ItemsControl ItemsSource="{Binding Traffic}">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate x:DataType="vm:TrafficRow">
+                                        <Grid ColumnDefinitions="*,64,50,70,72,70" Margin="0,5" ToolTip.Tip="{Binding Altitude, StringFormat='Höhe {0}'}">
+                                            <StackPanel Orientation="Horizontal" Spacing="6">
+                                                <TextBlock FontWeight="SemiBold" TextWrapping="NoWrap" Text="{Binding Name}" />
+                                                <TextBlock Foreground="{DynamicResource ErrorBrush}" Text="{Binding Alarm}" />
+                                            </StackPanel>
+                                            <TextBlock Grid.Column="1" FontSize="13" TextAlignment="Right" Text="{Binding Distance}" />
+                                            <TextBlock Grid.Column="2" FontSize="13" TextAlignment="Right" Text="{Binding Bearing}" />
+                                            <TextBlock Grid.Column="3" FontSize="13" TextAlignment="Right" Text="{Binding Vertical}" />
+                                            <TextBlock Grid.Column="4" FontSize="13" TextAlignment="Right" Text="{Binding Speed}" />
+                                            <TextBlock Grid.Column="5" FontSize="13" TextAlignment="Right" Text="{Binding Vario}" />
+                                        </Grid>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                        </ScrollViewer>
+                    </DockPanel>
+                    <StackPanel IsVisible="{Binding !HasTraffic}" VerticalAlignment="Center" Spacing="6" MaxWidth="340">
+                        <TextBlock Classes="card" TextAlignment="Center" Text="Kein Verkehr in Reichweite" />
+                        <TextBlock Classes="caption" TextAlignment="Center"
+                                   Text="Andere Flugzeuge erscheinen hier und als FLARM-Ziele im Flugcomputer: KI-Flugzeuge von X-Plane, Schleppflugzeuge und Verkehr aus Plugins wie LiveTraffic." />
+                    </StackPanel>
+                </Panel>
+            </Border>
+        </Grid>
+    </Grid>
+</UserControl>

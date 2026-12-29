@@ -2,7 +2,10 @@ namespace Condor2Nmea.Core.Config;
 
 public sealed class AppSettings
 {
-    /// <summary>Where the flight data come from; only the inputs of this simulator are opened.</summary>
+    /// <summary>
+    /// Where the flight data come from; only the inputs of this simulator are opened. Fixed by the program:
+    /// Condor2NMEA reads Condor, Xplane2nmea reads X-Plane.
+    /// </summary>
     public SimulatorKind Simulator { get; set; } = SimulatorKind.Condor;
     public CondorSettings Condor { get; set; } = new();
     public XPlaneSettings XPlane { get; set; } = new();
@@ -191,7 +194,7 @@ public sealed class Com0comSettings
 public sealed class RecordingSettings
 {
     public bool Enabled { get; set; }
-    /// <summary>Empty = %APPDATA%\Condor2NMEA\recordings</summary>
+    /// <summary>Empty = "recordings" next to the settings</summary>
     public string Directory { get; set; } = "";
 }
 

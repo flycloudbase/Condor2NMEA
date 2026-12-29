@@ -55,4 +55,10 @@ public class NetworkTests
         });
         Assert.Equal("192.168.0.17", ranked[0].Address.ToString());
     }
+    [Theory]
+    [InlineData("en0", AdapterKind.Network)]
+    [InlineData("bridge100", AdapterKind.Other)]
+    [InlineData("utun4", AdapterKind.Virtual)]
+    public void MacAdaptersAreToldApartByName(string name, AdapterKind kind) =>
+        Assert.Equal(kind, Runtime.Network.LocalAddresses.MacKind(name));
 }

@@ -106,6 +106,9 @@ internal sealed class FakeXPlane : IDisposable
         Set(XPlaneDatarefs.Roll, 30);
         Set(XPlaneDatarefs.GLoad, 1.15);
         Set(XPlaneDatarefs.OnGround, 0);
+        Set(XPlaneDatarefs.HasFlaps, 1);
+        Set(XPlaneDatarefs.FlapDetents, 5);
+        Set(XPlaneDatarefs.FlapHandle, 0.4);
         Set(XPlaneDatarefs.WindDirection, 270);
         Set(XPlaneDatarefs.WindSpeed, 5);
         Set(XPlaneDatarefs.WindVertical, 3);

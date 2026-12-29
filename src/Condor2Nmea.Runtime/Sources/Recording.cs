@@ -1,3 +1,4 @@
+using Condor2Nmea.Core.Config;
 using System.Text;
 
 namespace Condor2Nmea.Runtime.Sources;
@@ -63,7 +64,7 @@ public sealed class Recorder : IDisposable
         Directory.CreateDirectory(directory);
         Path = System.IO.Path.Combine(directory, $"{prefix}-{DateTime.Now:yyyyMMdd-HHmmss}.c2nrec");
         _writer = new StreamWriter(Path, append: false, Encoding.UTF8) { AutoFlush = false };
-        _writer.WriteLine($"# Condor2NMEA recording {DateTime.UtcNow:O}");
+        _writer.WriteLine($"# {Product.Name} recording {DateTime.UtcNow:O}");
     }
 
     public void Write(string channel, string payload)

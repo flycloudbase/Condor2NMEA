@@ -137,7 +137,7 @@ public sealed class XPlaneSource : InputSource
             if (d.Path == XPlaneDatarefs.TargetCount)
                 for (var slot = 1; slot < Math.Min(value, XPlaneDatarefs.TargetSlots); slot++)
                     AddTarget(slot, added);
-            else if (value > 0 && XPlaneDatarefs.SplitElement(d.Path) is (XPlaneDatarefs.TargetId, var used))
+            else if (value != 0 && XPlaneDatarefs.SplitElement(d.Path) is (XPlaneDatarefs.TargetId, var used))
                 AddTarget(used, added);
         }
         if (text.Length > 0)

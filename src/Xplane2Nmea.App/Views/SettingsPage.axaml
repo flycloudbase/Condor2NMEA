@@ -1,0 +1,107 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:Xplane2Nmea.App.ViewModels"
+             x:Class="Xplane2Nmea.App.Views.SettingsPage"
+             x:DataType="vm:MainViewModel">
+    <DockPanel>
+        <Border DockPanel.Dock="Bottom" Background="{DynamicResource SidebarBrush}" Padding="32,12">
+            <Grid ColumnDefinitions="Auto,*" ColumnSpacing="16">
+                <Button Classes="accent" Content="Speichern und anwenden" Command="{Binding SaveAndApplyCommand}" />
+                <TextBlock Grid.Column="1" VerticalAlignment="Center" Text="{Binding SaveStatus}" />
+            </Grid>
+        </Border>
+        <ScrollViewer>
+            <StackPanel Margin="32,24" MaxWidth="900">
+                <TextBlock Classes="title" Text="Einstellungen" />
+
+                <TextBlock Classes="section" Text="X-Plane" />
+                <Border Classes="card">
+                    <StackPanel Spacing="10">
+                        <Grid ColumnDefinitions="*,140" ColumnSpacing="12">
+                            <StackPanel Spacing="4">
+                                <TextBlock Classes="label" Text="Computer, auf dem X-Plane läuft (127.0.0.1 = dieser)" />
+                                <TextBox Text="{Binding XPlaneHost, UpdateSourceTrigger=LostFocus}" />
+                            </StackPanel>
+                            <StackPanel Grid.Column="1" Spacing="4">
+                                <TextBlock Classes="label" Text="Port" />
+                                <TextBox Text="{Binding XPlanePort, UpdateSourceTrigger=LostFocus}" />
+                            </StackPanel>
+                        </Grid>
+                        <CheckBox Content="Andere Flugzeuge als FLARM-Verkehr weitergeben" IsChecked="{Binding Settings.XPlane.Traffic}" />
+                        <CheckBox Content="FLARM-Kollisionswarnungen berechnen" IsChecked="{Binding Settings.Collision.Enabled}" />
+                        <CheckBox Content="Netto aus X-Planes Vertikalwind (experimentell)" IsChecked="{Binding Settings.XPlane.NettoFromVerticalWind}" />
+                        <TextBlock Classes="caption" Text="X-Plane dokumentiert nicht, ob dieser Wind die Thermik enthält. Zum Prüfen im Bart kreisen und mit dem Vario vergleichen." />
+                    </StackPanel>
+                </Border>
+
+                <TextBlock Classes="section" Margin="0,24,0,10" Text="Ausgänge zum Flugcomputer" />
+                <ItemsControl ItemsSource="{Binding Outputs}">
+                    <ItemsControl.ItemsPanel>
+                        <ItemsPanelTemplate><StackPanel Spacing="10" /></ItemsPanelTemplate>
+                    </ItemsControl.ItemsPanel>
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate x:DataType="vm:OutputEditor">
+                            <Border Classes="card">
+                                <StackPanel Spacing="10">
+                                    <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="10">
+                                        <CheckBox Content="An" IsChecked="{Binding Enabled}" />
+                                        <TextBox Grid.Column="1" Text="{Binding Name}" />
+                                        <Button Grid.Column="2" Content="Entfernen"
+                                                Command="{Binding $parent[UserControl].((vm:MainViewModel)DataContext).RemoveOutputCommand}" CommandParameter="{Binding}" />
+                                    </Grid>
+                                    <Grid ColumnDefinitions="*,140" ColumnSpacing="12">
+                                        <StackPanel Spacing="4">
+                                            <TextBlock Classes="label" Text="Verbindung" />
+                                            <ComboBox HorizontalAlignment="Stretch" ItemsSource="{x:Static vm:OutputEditor.KindOptions}" SelectedItem="{Binding Kind}" />
+                                        </StackPanel>
+                                        <StackPanel Grid.Column="1" Spacing="4">
+                                            <TextBlock Classes="label" Text="Port" />
+                                            <TextBox Text="{Binding Port, UpdateSourceTrigger=LostFocus}" />
+                                        </StackPanel>
+                                    </Grid>
+                                    <StackPanel Spacing="4" IsVisible="{Binding NeedsHost}">
+                                        <TextBlock Classes="label" Text="IP-Adresse des Geräts" />
+                                        <TextBox Text="{Binding Host}" />
+                                    </StackPanel>
+                                    <StackPanel Spacing="4">
+                                        <TextBlock Classes="label" Text="Daten" />
+                                        <ComboBox HorizontalAlignment="Stretch" ItemsSource="{x:Static vm:OutputEditor.PresetOptions}" SelectedItem="{Binding Preset}" />
+                                    </StackPanel>
+                                    <WrapPanel IsVisible="{Binding IsCustom}" ItemSpacing="16">
+                                        <CheckBox Content="GPS (GPRMC, GPGGA)" IsChecked="{Binding Gps}" />
+                                        <CheckBox Content="Vario, Wind (LXWP0)" IsChecked="{Binding Lxwp0}" />
+                                        <CheckBox Content="OpenVario (POV)" IsChecked="{Binding OpenVario}" />
+                                        <CheckBox Content="Verkehr (PFLAA, PFLAU)" IsChecked="{Binding Flarm}" />
+                                        <CheckBox Content="Kennungen (PFLAM)" IsChecked="{Binding FlarmNames}" />
+                                        <CheckBox Content="Cloudbase (PCBC)" IsChecked="{Binding Cloudbase}" />
+                                    </WrapPanel>
+                                </StackPanel>
+                            </Border>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+                <Button Margin="0,10,0,0" Content="Ausgang hinzufügen" Command="{Binding AddOutputCommand}" />
+
+                <TextBlock Classes="section" Margin="0,24,0,10" Text="Programm" />
+                <Border Classes="card">
+                    <StackPanel Spacing="10">
+                        <CheckBox Content="Brücke beim Programmstart starten" IsChecked="{Binding Settings.AutoStart}" />
+                        <CheckBox Content="Beim Start nach neuen Versionen suchen" IsChecked="{Binding Settings.Ui.CheckForUpdates}" />
+                        <CheckBox Content="Daten aus X-Plane aufzeichnen (zur Fehlersuche)" IsChecked="{Binding Settings.Recording.Enabled}" />
+                        <SelectableTextBlock FontSize="12" Foreground="{DynamicResource SecondaryBrush}" TextWrapping="Wrap" Text="{Binding RecordingFolder}" />
+                        <Grid ColumnDefinitions="Auto,Auto" ColumnSpacing="24">
+                            <StackPanel Spacing="4">
+                                <TextBlock Classes="label" Text="GPS-Sätze pro Sekunde" />
+                                <NumericUpDown Minimum="1" Maximum="10" Increment="1" FormatString="0" Value="{Binding GpsHz}" />
+                            </StackPanel>
+                            <StackPanel Grid.Column="1" Spacing="4">
+                                <TextBlock Classes="label" Text="Vario-Sätze pro Sekunde" />
+                                <NumericUpDown Minimum="1" Maximum="10" Increment="1" FormatString="0" Value="{Binding VarioHz}" />
+                            </StackPanel>
+                        </Grid>
+                    </StackPanel>
+                </Border>
+            </StackPanel>
+        </ScrollViewer>
+    </DockPanel>
+</UserControl>

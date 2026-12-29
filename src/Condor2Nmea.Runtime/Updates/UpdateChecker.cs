@@ -1,6 +1,7 @@
 using System.Net.Http;
 using System.Reflection;
 using System.Text.Json;
+using Condor2Nmea.Core.Config;
 
 namespace Condor2Nmea.Runtime.Updates;
 
@@ -74,7 +75,7 @@ public static class UpdateChecker
         try
         {
             using var http = new HttpClient { Timeout = TimeSpan.FromSeconds(10) };
-            http.DefaultRequestHeaders.UserAgent.ParseAdd("Condor2NMEA/" + CurrentVersion.ToString(3));
+            http.DefaultRequestHeaders.UserAgent.ParseAdd(Product.Name + "/" + CurrentVersion.ToString(3));
             http.DefaultRequestHeaders.Accept.ParseAdd("application/vnd.github+json");
             var json = await http.GetStringAsync(ReleasesApi, token).ConfigureAwait(false);
             return NewerThan(json, CurrentVersion);

@@ -8,6 +8,8 @@ public enum AdapterKind
 {
     Wlan,
     Ethernet,
+    /// <summary>WLAN or cable, the system does not tell which (macOS).</summary>
+    Network,
     Other,
     /// <summary>VPN or virtual adapter (Hamachi, Radmin, ZeroTier, Tailscale, Hyper-V, WSL, VirtualBox, VMware …).</summary>
     Virtual,
@@ -20,6 +22,7 @@ public sealed record AdapterAddress(string AdapterName, string Description, Adap
     {
         AdapterKind.Wlan => $"WLAN ({AdapterName})",
         AdapterKind.Ethernet => $"LAN-Kabel ({AdapterName})",
+        AdapterKind.Network => $"Netzwerk ({AdapterName})",
         AdapterKind.Virtual => $"VPN/virtuell, für das Handy meist falsch ({Description})",
         _ => AdapterName,
     };
@@ -75,7 +78,7 @@ public static class LocalAddressRanker
     {
         if (a.Kind == AdapterKind.Virtual)
             return 100;
-        var score = a.Kind switch { AdapterKind.Wlan => 0, AdapterKind.Ethernet => 1, _ => 5 };
+        var score = a.Kind switch { AdapterKind.Wlan => 0, AdapterKind.Ethernet or AdapterKind.Network => 1, _ => 5 };
         if (!a.HasGateway)
             score += 10;
         if (!IsPrivateLan(a.Address))

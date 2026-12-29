@@ -5,11 +5,6 @@ public sealed record SetupProgress(bool Driver, bool Port, bool CondorOutputs, b
 {
     public const int StepCount = 5;
 
-    /// <summary>X-Plane sends its data over the network: driver, COM port and Condor's outputs (steps 1–3) do not exist.</summary>
-    public const int FirstXPlaneStep = 4;
-
-    public static SetupProgress ForXPlane(bool data, bool device) => new(true, true, true, data, device);
-
     public bool IsDone(int step) => step switch
     {
         1 => Driver,

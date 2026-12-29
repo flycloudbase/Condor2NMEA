@@ -103,6 +103,31 @@ public class XPlaneTests
     }
 
     [Theory]
+    [InlineData(1, 5, 0.0, 0)]
+    [InlineData(1, 5, 0.4, 2)]
+    [InlineData(1, 5, 0.58, 3)]  // between two notches
+    [InlineData(1, 5, 1.0, 5)]
+    [InlineData(0, 5, 0.4, null)] // glider without flaps
+    [InlineData(1, 0, 0.4, null)]
+    public void FlapHandleBecomesTheNumberOfTheNotch(double equipped, double detents, double handle, int? expected) =>
+        Assert.Equal(expected, Decode((XPlaneDatarefs.HasFlaps, equipped), (XPlaneDatarefs.FlapDetents, detents),
+            (XPlaneDatarefs.FlapHandle, handle)).Flaps);
+
+    [Fact]
+    public void IdsOfRealAircraftKeepTheirMeaning()
+    {
+        Assert.Equal(0x3E1234u, XPlaneDecoder.AircraftId(0x3E1234, 5));
+        // bit 31 marks a real id; the reply is a float, so the last 7 bits are lost and replaced by the slot
+        var marked = (float)unchecked((int)(0x3E1234u | 0x80000000u));
+        Assert.True(marked < 0);
+        Assert.Equal(0x3E1200u | 5, XPlaneDecoder.AircraftId(marked, 5));
+        Assert.Equal(0x3E1200u | 6, XPlaneDecoder.AircraftId(marked, 6));
+        Assert.Equal(0x3E1200u | 5, XPlaneDecoder.AircraftId(0x3E1234u | 0x80000000u, 5)); // read as unsigned number
+        Assert.Equal(0u, XPlaneDecoder.AircraftId(0, 5));
+        Assert.Equal(0u, XPlaneDecoder.AircraftId(-1, 5));
+    }
+
+    [Theory]
     [InlineData(180, 43_200, 50_400, 6, 30)]  // UTC+2 at noon
     [InlineData(180, 82_800, 3_600, 6, 29)]   // UTC+2 just after local midnight
     [InlineData(180, 7_200, 72_000, 7, 1)]    // UTC−6 in the evening
@@ -192,6 +217,20 @@ public class XPlaneBridgeTests
         var target = Assert.Single(engine.Traffic.GetTargets(now, engine.State.Snapshot(now)));
         Assert.Equal("DEABC", target.Pilot.DisplayName);
         Assert.Null(engine.Traffic.CurrentOwnShip(engine.State.Snapshot(now).Position));
+    }
+
+    [Fact]
+    public async Task TrafficWithMarkedRealIdsIsReported()
+    {
+        using var sim = new FakeXPlane();
+        sim.LoadGliderFlight();
+        sim.SetTarget(5, unchecked((int)(0x3E1234u | 0x80000000u)), "DEABC", 47.7636, 11.56, 1550);
+        sim.Set(XPlaneDatarefs.TargetCount, 0);
+        await using var engine = new BridgeEngine(Settings(sim.Port, FreeTcpPort()));
+        engine.Start();
+        await WaitFor(() => engine.Traffic.PilotCount == 1);
+        var now = DateTime.UtcNow;
+        Assert.Equal(0x3E1205u, Assert.Single(engine.Traffic.GetTargets(now, engine.State.Snapshot(now))).HexId);
     }
 
     [Fact]

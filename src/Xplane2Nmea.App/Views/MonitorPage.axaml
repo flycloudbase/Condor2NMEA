@@ -1,0 +1,51 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:Xplane2Nmea.App.ViewModels"
+             x:Class="Xplane2Nmea.App.Views.MonitorPage"
+             x:DataType="vm:MainViewModel">
+    <UserControl.Styles>
+        <Style Selector="ListBox.lines ListBoxItem">
+            <Setter Property="Padding" Value="12,1" />
+            <Setter Property="MinHeight" Value="0" />
+        </Style>
+        <Style Selector="ListBox.lines TextBlock">
+            <Setter Property="FontFamily" Value="{DynamicResource Mono}" />
+            <Setter Property="FontSize" Value="12" />
+            <Setter Property="TextWrapping" Value="NoWrap" />
+        </Style>
+        <Style Selector="ListBox.lines TextBlock.dim"><Setter Property="Foreground" Value="{DynamicResource SecondaryBrush}" /></Style>
+        <Style Selector="ListBox.lines TextBlock.good"><Setter Property="Foreground" Value="{DynamicResource GoodBrush}" /></Style>
+        <Style Selector="ListBox.lines TextBlock.wait"><Setter Property="Foreground" Value="{DynamicResource WaitBrush}" /></Style>
+        <Style Selector="ListBox.lines TextBlock.error"><Setter Property="Foreground" Value="{DynamicResource ErrorBrush}" /></Style>
+    </UserControl.Styles>
+    <Grid Margin="32,24" RowDefinitions="Auto,Auto,Auto,*">
+        <TextBlock Classes="title" Text="NMEA-Monitor" />
+        <TextBlock Grid.Row="1" Classes="subtitle" Text="Alles, was empfangen und gesendet wird. Hilfreich bei der Fehlersuche." />
+        <Border Grid.Row="2" Classes="card" Padding="14,10" Margin="0,0,0,10">
+            <Grid ColumnDefinitions="*,Auto,Auto,Auto,Auto,Auto" ColumnSpacing="12">
+                <TextBox Watermark="Filter, z. B. LXWP0 oder PFLAA" Text="{Binding MonitorFilter}" />
+                <CheckBox Grid.Column="1" Content="Eingang" IsChecked="{Binding MonitorShowIn}" />
+                <CheckBox Grid.Column="2" Content="Ausgabe" IsChecked="{Binding MonitorShowOut}" />
+                <CheckBox Grid.Column="3" Content="Info" IsChecked="{Binding MonitorShowInfo}" />
+                <ToggleButton Grid.Column="4" Content="Pause" IsChecked="{Binding MonitorPaused}" />
+                <Button Grid.Column="5" Content="Leeren" Command="{Binding ClearMonitorCommand}" />
+            </Grid>
+        </Border>
+        <Border Grid.Row="3" Classes="card" Padding="0,6">
+            <ListBox x:Name="Lines" Classes="lines" Background="Transparent" ItemsSource="{Binding Monitor}"
+                     ScrollViewer.HorizontalScrollBarVisibility="Auto">
+                <ListBox.ItemTemplate>
+                    <DataTemplate x:DataType="vm:MonitorRow">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Classes="dim" Width="96" Text="{Binding Time}" />
+                            <TextBlock Classes="dim" Classes.good="{Binding IsGood}" Classes.wait="{Binding IsWaiting}" Classes.error="{Binding IsError}"
+                                       Width="60" FontWeight="SemiBold" Text="{Binding Direction}" />
+                            <TextBlock Classes="dim" Width="110" TextTrimming="CharacterEllipsis" Text="{Binding Channel}" />
+                            <TextBlock Text="{Binding Text}" />
+                        </StackPanel>
+                    </DataTemplate>
+                </ListBox.ItemTemplate>
+            </ListBox>
+        </Border>
+    </Grid>
+</UserControl>

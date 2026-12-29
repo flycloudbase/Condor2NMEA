@@ -1,0 +1,79 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:Xplane2Nmea.App.ViewModels"
+             x:Class="Xplane2Nmea.App.Views.SetupPage"
+             x:DataType="vm:MainViewModel">
+    <ScrollViewer>
+        <StackPanel Margin="32,24" MaxWidth="900" Spacing="12">
+            <StackPanel>
+                <TextBlock Classes="title" Text="Einrichtung" />
+                <TextBlock Classes="subtitle" Margin="0,4,0,6" Text="Zwei Schritte, dann fliegt X-Plane 12 mit deinem Flugcomputer. Ein Plugin ist nicht nötig." />
+            </StackPanel>
+
+            <Border Classes="card" Padding="22,18">
+                <Grid ColumnDefinitions="Auto,*" ColumnSpacing="18">
+                    <Border Classes="step" Classes.done="{Binding DataReceived}">
+                        <Panel>
+                            <TextBlock Text="1" IsVisible="{Binding !DataReceived}" />
+                            <TextBlock Text="✓" Foreground="White" IsVisible="{Binding DataReceived}" />
+                        </Panel>
+                    </Border>
+                    <StackPanel Grid.Column="1" Spacing="10">
+                        <TextBlock Classes="section" Margin="0,4,0,0" Text="X-Plane starten und losfliegen" />
+                        <TextBlock>
+                            <Run Text="In X-Plane unter" /> <Run FontWeight="SemiBold" Text="Einstellungen → Netzwerk" />
+                            <Run Text="eingehende Verbindungen erlauben" /> <Run FontWeight="SemiBold" Text="(„Accept incoming connections“)" /><Run Text=", dann einen Flug laden. In der Datenausgabe ist nichts einzustellen." />
+                        </TextBlock>
+                        <StackPanel Orientation="Horizontal" Spacing="8">
+                            <Ellipse Classes="dot" Classes.good="{Binding DataReceived}" Classes.wait="{Binding !DataReceived}" />
+                            <TextBlock IsVisible="{Binding DataReceived}" Text="Daten aus X-Plane kommen an." />
+                            <TextBlock IsVisible="{Binding !DataReceived}" Text="Noch keine Daten aus X-Plane." />
+                        </StackPanel>
+                        <StackPanel Orientation="Horizontal" Spacing="12">
+                            <TextBlock Classes="caption" VerticalAlignment="Center" Text="X-Plane läuft auf einem anderen Computer?" />
+                            <Button Content="IP-Adresse eintragen" Command="{Binding ShowSettingsCommand}" />
+                        </StackPanel>
+                    </StackPanel>
+                </Grid>
+            </Border>
+
+            <Border Classes="card" Padding="22,18">
+                <Grid ColumnDefinitions="Auto,*" ColumnSpacing="18">
+                    <Border Classes="step" Classes.done="{Binding DeviceConnected}">
+                        <Panel>
+                            <TextBlock Text="2" IsVisible="{Binding !DeviceConnected}" />
+                            <TextBlock Text="✓" Foreground="White" IsVisible="{Binding DeviceConnected}" />
+                        </Panel>
+                    </Border>
+                    <StackPanel Grid.Column="1" Spacing="10">
+                        <TextBlock Classes="section" Margin="0,4,0,0" Text="Flugcomputer verbinden" />
+                        <TextBlock>
+                            <Run Text="In XCSoar unter" /> <Run FontWeight="SemiBold" Text="Konfiguration → Geräte → Gerät A" />
+                            <Run Text="Port" /> <Run FontWeight="SemiBold" Text="„TCP-Client“" /> <Run Text="wählen, diese IP-Adresse und Port 4353 eintragen und als Treiber" />
+                            <Run FontWeight="SemiBold" Text="„Condor Soaring Simulator 3“" /> <Run Text="einstellen. Der Treiber passt auch für X-Plane. Cloudbase verbindet sich mit Port 4354." />
+                        </TextBlock>
+                        <Grid ColumnDefinitions="Auto,Auto" ColumnSpacing="14">
+                            <StackPanel>
+                                <TextBlock Classes="caption" Text="IP-Adresse dieses Computers" />
+                                <TextBlock Classes="address" FontSize="24" Text="{Binding PrimaryAddress}" />
+                                <TextBlock Classes="caption" Text="{Binding PrimaryAdapter}" />
+                            </StackPanel>
+                            <Button Grid.Column="1" VerticalAlignment="Center" Content="Kopieren" Command="{Binding CopyTextCommand}" CommandParameter="{Binding PrimaryAddress}" />
+                        </Grid>
+                        <Expander Header="Andere Adressen dieses Computers" IsVisible="{Binding HasOtherAddresses}">
+                            <SelectableTextBlock Text="{Binding OtherAddresses}" />
+                        </Expander>
+                        <TextBlock Text="{Binding FirewallText}" />
+                        <Button Content="Firewall freigeben" IsVisible="{Binding FirewallBlocks}" IsEnabled="{Binding !FirewallBusy}" Command="{Binding FixFirewallCommand}" />
+                        <TextBlock Classes="caption" Text="Handy oder Tablet müssen im selben Netzwerk sein, kein Gast-WLAN. Auf dem iPhone braucht der Flugcomputer unter Einstellungen → Datenschutz → Lokales Netzwerk die Freigabe." />
+                        <StackPanel Orientation="Horizontal" Spacing="8">
+                            <Ellipse Classes="dot" Classes.good="{Binding DeviceConnected}" Classes.wait="{Binding !DeviceConnected}" />
+                            <TextBlock IsVisible="{Binding DeviceConnected}" Text="Der Flugcomputer ist verbunden." />
+                            <TextBlock IsVisible="{Binding !DeviceConnected}" Text="Noch kein Gerät verbunden." />
+                        </StackPanel>
+                    </StackPanel>
+                </Grid>
+            </Border>
+        </StackPanel>
+    </ScrollViewer>
+</UserControl>

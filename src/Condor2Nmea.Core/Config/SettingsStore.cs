@@ -15,7 +15,7 @@ public static class SettingsStore
     };
 
     public static string AppDataDirectory =>
-        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "Condor2NMEA");
+        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData, Environment.SpecialFolderOption.Create), Product.Name);
 
     public static string DefaultPath => Path.Combine(AppDataDirectory, "settings.json");
 

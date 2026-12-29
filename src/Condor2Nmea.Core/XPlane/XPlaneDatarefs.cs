@@ -3,7 +3,9 @@ namespace Condor2Nmea.Core.XPlane;
 /// <summary>A subscription: X-Plane sends the value of <paramref name="Path"/> marked with <paramref name="Index"/>.</summary>
 public readonly record struct XPlaneDataref(int Index, string Path, int Frequency);
 
-/// <summary>The X-Plane 12 datarefs the bridge reads.</summary>
+/// <summary>
+/// The X-Plane 12 datarefs the bridge reads. Names and units checked against https://developer.x-plane.com/datarefs/.
+/// </summary>
 public static class XPlaneDatarefs
 {
     /// <summary>Rate of the flight data [Hz].</summary>
@@ -30,6 +32,7 @@ public static class XPlaneDatarefs
     public const string YawRate = "sim/flightmodel/position/R";                           // deg/s
     public const string GLoad = "sim/flightmodel/forces/g_nrml";                          // g, 1 in level flight
     public const string OnGround = "sim/flightmodel/failures/onground_any";               // 0/1
+    public const string FlapHandle = "sim/cockpit2/controls/flap_handle_request_ratio";     // 0 = first notch, 1 = last notch
     public const string WindDirection = "sim/weather/aircraft/wind_now_direction_degt";   // deg true, blowing FROM
     public const string WindSpeed = "sim/weather/aircraft/wind_now_speed_msc";            // m/s
     public const string WindVertical = "sim/weather/aircraft/wind_now_y_msc";             // m/s, OpenGL: +y = up
@@ -40,6 +43,8 @@ public static class XPlaneDatarefs
     public const string LocalDate = "sim/time/local_date_days";                           // days since 1 January
     public const string Jettison = "sim/flightmodel/weight/m_jettison";                   // kg, water ballast in gliders
     public const string Com1 = "sim/cockpit2/radios/actuators/com1_frequency_hz_833";     // kHz, e.g. 122805
+    public const string HasFlaps = "sim/aircraft/parts/acf_flapEQ";                        // 0/1
+    public const string FlapDetents = "sim/aircraft/controls/acf_flap_detents";           // notches without the first ("zeroth") one
     public const string Registration = "sim/aircraft/view/acf_tailnum";                   // text
     public const string AircraftName = "sim/aircraft/view/acf_ui_name";                   // text
     public const int RegistrationLength = 12;
@@ -67,10 +72,10 @@ public static class XPlaneDatarefs
     private static readonly string[] FlightPaths =
     {
         Latitude, Longitude, Elevation, HeightAboveGround, VelocityX, VelocityZ, LocalHeading, TrueHeading, ClimbRate, TrueAirspeed,
-        IndicatedAirspeed, Pitch, Roll, RollRate, PitchRate, YawRate, GLoad, OnGround, WindDirection, WindSpeed, WindVertical,
+        IndicatedAirspeed, Pitch, Roll, RollRate, PitchRate, YawRate, GLoad, OnGround, FlapHandle, WindDirection, WindSpeed, WindVertical,
     };
 
-    private static readonly string[] SlowPaths = { ZuluTime, LocalTime, LocalDate, Jettison, Com1 };
+    private static readonly string[] SlowPaths = { ZuluTime, LocalTime, LocalDate, Jettison, Com1, HasFlaps, FlapDetents };
 
     private static readonly string[] TargetPaths =
         { TargetLatitude, TargetLongitude, TargetElevation, TargetClimbRate, TargetSpeed, TargetTrack };

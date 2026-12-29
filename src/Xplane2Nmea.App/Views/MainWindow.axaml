@@ -1,0 +1,51 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:vm="using:Xplane2Nmea.App.ViewModels"
+        xmlns:v="using:Xplane2Nmea.App.Views"
+        x:Class="Xplane2Nmea.App.Views.MainWindow"
+        x:DataType="vm:MainViewModel"
+        Title="Xplane2nmea" Icon="/Assets/icon-128.png"
+        Width="1100" Height="800" MinWidth="860" MinHeight="560"
+        WindowStartupLocation="CenterScreen"
+        Background="{DynamicResource PageBrush}">
+    <Window.Styles>
+        <Style Selector="ListBox.nav ListBoxItem">
+            <Setter Property="Padding" Value="12,9" />
+            <Setter Property="Margin" Value="8,1" />
+            <Setter Property="CornerRadius" Value="7" />
+        </Style>
+        <Style Selector="ListBox.nav ListBoxItem:selected /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Background" Value="{DynamicResource SelectedBrush}" />
+        </Style>
+        <Style Selector="ListBox.nav StackPanel">
+            <Setter Property="Orientation" Value="Horizontal" />
+            <Setter Property="Spacing" Value="12" />
+        </Style>
+        <Style Selector="ListBox.nav TextBlock"><Setter Property="VerticalAlignment" Value="Center" /></Style>
+    </Window.Styles>
+    <Grid ColumnDefinitions="210,*">
+        <Border Background="{DynamicResource SidebarBrush}">
+            <DockPanel>
+                <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Spacing="10" Margin="18,20,12,18">
+                    <Image Source="/Assets/icon-128.png" Width="32" Height="32" />
+                    <TextBlock Classes="card" Text="Xplane2nmea" VerticalAlignment="Center" />
+                </StackPanel>
+                <TextBlock DockPanel.Dock="Bottom" Classes="caption" Margin="20,12" Text="{Binding VersionText}" />
+                <ListBox Classes="nav" Background="Transparent" SelectedIndex="{Binding PageIndex}">
+                    <ListBoxItem><StackPanel><Path Classes="icon" Data="M3,12 A9,9 0 1 1 21,12 M12,14 L16,8 M5,18 L19,18" /><TextBlock Text="Übersicht" /></StackPanel></ListBoxItem>
+                    <ListBoxItem><StackPanel><Path Classes="icon" Data="M3,6 L5,8 L8,4 M12,6 L21,6 M3,14 L5,16 L8,12 M12,14 L21,14 M12,20 L21,20 M4,20 L6,20" /><TextBlock Text="Einrichtung" /></StackPanel></ListBoxItem>
+                    <ListBoxItem><StackPanel><Path Classes="icon" Data="M21,12 A9,9 0 1 1 12,3 M12,7 A5,5 0 1 0 17,12 M12,12 L19,5" /><TextBlock Text="Verkehr" /></StackPanel></ListBoxItem>
+                    <ListBoxItem><StackPanel><Path Classes="icon" Data="M3,4 L21,4 L21,20 L3,20 Z M7,9 L10,12 L7,15 M12,15 L17,15" /><TextBlock Text="NMEA-Monitor" /></StackPanel></ListBoxItem>
+                    <ListBoxItem><StackPanel><Path Classes="icon" Data="M3,7 L13,7 M19,7 L21,7 M16,4.5 L16,9.5 M3,17 L6,17 M12,17 L21,17 M9,14.5 L9,19.5" /><TextBlock Text="Einstellungen" /></StackPanel></ListBoxItem>
+                </ListBox>
+            </DockPanel>
+        </Border>
+        <Panel Grid.Column="1">
+            <v:OverviewPage IsVisible="{Binding IsOverview}" />
+            <v:SetupPage IsVisible="{Binding IsSetup}" />
+            <v:TrafficPage IsVisible="{Binding IsTraffic}" />
+            <v:MonitorPage IsVisible="{Binding IsMonitor}" />
+            <v:SettingsPage IsVisible="{Binding IsSettings}" />
+        </Panel>
+    </Grid>
+</Window>

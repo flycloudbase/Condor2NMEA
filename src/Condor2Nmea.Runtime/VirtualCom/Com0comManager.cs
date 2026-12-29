@@ -1,3 +1,4 @@
+#pragma warning disable CA1416 // registry: only Condor2NMEA uses this file, and that is a Windows program
 using System.Diagnostics;
 using System.Text.RegularExpressions;
 using Condor2Nmea.Runtime.Elevation;

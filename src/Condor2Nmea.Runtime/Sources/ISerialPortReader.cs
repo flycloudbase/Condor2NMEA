@@ -13,5 +13,8 @@ public static class SerialPortFactory
     /// Opens a port through the Win32 API. System.IO.Ports only accepts names starting with "COM",
     /// but com0com's internal side is called "CNCB0".
     /// </summary>
-    public static ISerialPortReader Open(string portName, int baudRate) => new Win32SerialPort(portName, baudRate);
+    public static ISerialPortReader Open(string portName, int baudRate) =>
+        OperatingSystem.IsWindows()
+            ? new Win32SerialPort(portName, baudRate)
+            : throw new PlatformNotSupportedException("COM-Ports gibt es nur unter Windows.");
 }

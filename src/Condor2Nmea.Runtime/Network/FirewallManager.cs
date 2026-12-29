@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using System.Text.Json;
+using Condor2Nmea.Core.Config;
 using Condor2Nmea.Runtime.Elevation;
 
 namespace Condor2Nmea.Runtime.Network;
@@ -27,7 +28,7 @@ public sealed record FirewallStatus(IReadOnlyList<int> AllowedPorts, int BlockRu
 /// <summary>
 /// Checks and creates the firewall rule that lets a phone or tablet in the WLAN connect to the TCP outputs.
 /// <list type="bullet">
-/// <item>Own rule: group „Condor2NMEA“, inbound TCP on the output ports, all network profiles (also „Öffentlich“).</item>
+/// <item>Own rule: group = name of the program, inbound TCP on the output ports, all network profiles (also „Öffentlich“).</item>
 /// <item>When the user dismissed Windows' first „Zugriff zulassen“ question, Windows created block rules for the
 /// program. Block rules beat allow rules, so the fix removes them.</item>
 /// </list>
@@ -35,8 +36,8 @@ public sealed record FirewallStatus(IReadOnlyList<int> AllowedPorts, int BlockRu
 /// </summary>
 public static class FirewallManager
 {
-    public const string RuleGroup = "Condor2NMEA";
-    public const string RuleName = "Condor2NMEA - Flugcomputer im Netzwerk";
+    public static string RuleGroup => Product.Name;
+    public static string RuleName => Product.Name + " - Flugcomputer im Netzwerk";
 
     public static string ProgramPath => Environment.ProcessPath ?? "";
 

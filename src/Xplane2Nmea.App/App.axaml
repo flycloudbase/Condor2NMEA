@@ -1,0 +1,137 @@
+<Application xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             x:Class="Xplane2Nmea.App.App"
+             Name="Xplane2nmea"
+             RequestedThemeVariant="Default">
+    <!-- application menu on macOS; "hide" and "quit" are added by the system -->
+    <NativeMenu.Menu>
+        <NativeMenu>
+            <NativeMenuItem Header="Einstellungen …" Gesture="Meta+OemComma" Click="OnSettingsMenu" />
+        </NativeMenu>
+    </NativeMenu.Menu>
+
+    <Application.Resources>
+        <ResourceDictionary>
+            <ResourceDictionary.ThemeDictionaries>
+                <ResourceDictionary x:Key="Light">
+                    <SolidColorBrush x:Key="PageBrush" Color="#F5F6F8" />
+                    <SolidColorBrush x:Key="SidebarBrush" Color="#EAECF0" />
+                    <SolidColorBrush x:Key="CardBrush" Color="#FFFFFF" />
+                    <SolidColorBrush x:Key="CardBorderBrush" Color="#DDE0E6" />
+                    <SolidColorBrush x:Key="TextBrush" Color="#1B1F24" />
+                    <SolidColorBrush x:Key="SecondaryBrush" Color="#57606A" />
+                    <SolidColorBrush x:Key="AccentBrush" Color="#0F766E" />
+                    <SolidColorBrush x:Key="GoodBrush" Color="#1A7F37" />
+                    <SolidColorBrush x:Key="WaitBrush" Color="#9A6700" />
+                    <SolidColorBrush x:Key="ErrorBrush" Color="#CF222E" />
+                    <SolidColorBrush x:Key="OffBrush" Color="#6E7781" />
+                    <SolidColorBrush x:Key="SelectedBrush" Color="#D5DAE1" />
+                </ResourceDictionary>
+                <ResourceDictionary x:Key="Dark">
+                    <SolidColorBrush x:Key="PageBrush" Color="#1C1E22" />
+                    <SolidColorBrush x:Key="SidebarBrush" Color="#25282D" />
+                    <SolidColorBrush x:Key="CardBrush" Color="#2B2F35" />
+                    <SolidColorBrush x:Key="CardBorderBrush" Color="#3B4048" />
+                    <SolidColorBrush x:Key="TextBrush" Color="#F0F2F5" />
+                    <SolidColorBrush x:Key="SecondaryBrush" Color="#AAB2BD" />
+                    <SolidColorBrush x:Key="AccentBrush" Color="#2DD4BF" />
+                    <SolidColorBrush x:Key="GoodBrush" Color="#3FB950" />
+                    <SolidColorBrush x:Key="WaitBrush" Color="#D29922" />
+                    <SolidColorBrush x:Key="ErrorBrush" Color="#F85149" />
+                    <SolidColorBrush x:Key="OffBrush" Color="#8B949E" />
+                    <SolidColorBrush x:Key="SelectedBrush" Color="#3A3F47" />
+                </ResourceDictionary>
+            </ResourceDictionary.ThemeDictionaries>
+            <FontFamily x:Key="Mono">Menlo, Cascadia Mono, Consolas, DejaVu Sans Mono, monospace</FontFamily>
+        </ResourceDictionary>
+    </Application.Resources>
+
+    <Application.Styles>
+        <FluentTheme>
+            <FluentTheme.Palettes>
+                <ColorPaletteResources x:Key="Light" Accent="#0F766E" />
+                <ColorPaletteResources x:Key="Dark" Accent="#14A596" />
+            </FluentTheme.Palettes>
+        </FluentTheme>
+
+        <Style Selector="TextBlock">
+            <Setter Property="Foreground" Value="{DynamicResource TextBrush}" />
+            <Setter Property="TextWrapping" Value="Wrap" />
+        </Style>
+        <!-- text inside buttons keeps the colour of the button -->
+        <Style Selector="Button TextBlock"><Setter Property="Foreground" Value="{Binding $parent[ContentPresenter].Foreground}" /></Style>
+        <Style Selector="TextBlock.title"><Setter Property="FontSize" Value="26" /><Setter Property="FontWeight" Value="SemiBold" /></Style>
+        <Style Selector="TextBlock.subtitle">
+            <Setter Property="Foreground" Value="{DynamicResource SecondaryBrush}" />
+            <Setter Property="Margin" Value="0,4,0,18" />
+        </Style>
+        <Style Selector="TextBlock.section">
+            <Setter Property="FontSize" Value="17" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+            <Setter Property="Margin" Value="0,14,0,10" />
+        </Style>
+        <Style Selector="TextBlock.card"><Setter Property="FontSize" Value="15" /><Setter Property="FontWeight" Value="SemiBold" /></Style>
+        <Style Selector="TextBlock.caption"><Setter Property="FontSize" Value="12" /><Setter Property="Foreground" Value="{DynamicResource SecondaryBrush}" /></Style>
+        <Style Selector="TextBlock.label"><Setter Property="FontSize" Value="13" /><Setter Property="Foreground" Value="{DynamicResource SecondaryBrush}" /></Style>
+        <Style Selector="TextBlock.address">
+            <Setter Property="FontFamily" Value="{DynamicResource Mono}" />
+            <Setter Property="FontSize" Value="19" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+            <Setter Property="TextWrapping" Value="NoWrap" />
+        </Style>
+        <Style Selector="Border.card">
+            <Setter Property="Background" Value="{DynamicResource CardBrush}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource CardBorderBrush}" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="CornerRadius" Value="10" />
+            <Setter Property="Padding" Value="18,14" />
+        </Style>
+        <Style Selector="Border.alarm">
+            <Setter Property="Background" Value="{DynamicResource CardBrush}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource ErrorBrush}" />
+            <Setter Property="BorderThickness" Value="2" />
+            <Setter Property="CornerRadius" Value="10" />
+            <Setter Property="Padding" Value="18,12" />
+        </Style>
+
+        <!-- status dots: the class is the state -->
+        <Style Selector="Ellipse.dot">
+            <Setter Property="Width" Value="10" />
+            <Setter Property="Height" Value="10" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+            <Setter Property="Fill" Value="{DynamicResource OffBrush}" />
+        </Style>
+        <Style Selector="Ellipse.dot.good"><Setter Property="Fill" Value="{DynamicResource GoodBrush}" /></Style>
+        <Style Selector="Ellipse.dot.wait"><Setter Property="Fill" Value="{DynamicResource WaitBrush}" /></Style>
+        <Style Selector="Ellipse.dot.error"><Setter Property="Fill" Value="{DynamicResource ErrorBrush}" /></Style>
+
+        <!-- step number that turns into a check mark -->
+        <Style Selector="Border.step">
+            <Setter Property="Width" Value="34" />
+            <Setter Property="Height" Value="34" />
+            <Setter Property="CornerRadius" Value="17" />
+            <Setter Property="BorderThickness" Value="2" />
+            <Setter Property="BorderBrush" Value="{DynamicResource SecondaryBrush}" />
+            <Setter Property="VerticalAlignment" Value="Top" />
+        </Style>
+        <Style Selector="Border.step > Panel > TextBlock">
+            <Setter Property="HorizontalAlignment" Value="Center" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+        </Style>
+        <Style Selector="Border.step.done">
+            <Setter Property="Background" Value="{DynamicResource GoodBrush}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource GoodBrush}" />
+        </Style>
+
+        <Style Selector="Path.icon">
+            <Setter Property="Stroke" Value="{DynamicResource AccentBrush}" />
+            <Setter Property="StrokeThickness" Value="1.8" />
+            <Setter Property="StrokeLineCap" Value="Round" />
+            <Setter Property="StrokeJoin" Value="Round" />
+            <Setter Property="Width" Value="22" />
+            <Setter Property="Height" Value="22" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+        </Style>
+    </Application.Styles>
+</Application>
