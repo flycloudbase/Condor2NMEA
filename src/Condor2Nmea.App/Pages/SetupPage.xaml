@@ -3,6 +3,7 @@
       xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
       xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
       xmlns:c="clr-namespace:Condor2Nmea.App.Controls"
+      xmlns:vm="clr-namespace:Condor2Nmea.App.ViewModels"
       Title="Einrichtung"
       ScrollViewer.CanContentScroll="False">
     <Page.Resources>
@@ -34,7 +35,15 @@
         <StackPanel Margin="36,24,36,36" MaxWidth="980" HorizontalAlignment="Left">
             <TextBlock Style="{StaticResource PageTitle}" Text="Einrichtung" />
             <TextBlock Style="{StaticResource PageSubtitle}"
-                       Text="Fünf Schritte, dann fliegt Condor mit deinem Flugcomputer. Erledigte Schritte erkennt die Einrichtung selbst und springt weiter." />
+                       Text="{Binding SetupSubtitle, Mode=OneWay}" />
+
+            <!-- ================================================= simulator -->
+            <StackPanel Orientation="Horizontal" Margin="0,0,0,16">
+                <TextBlock Text="Simulator" Style="{StaticResource Body}" FontWeight="SemiBold" VerticalAlignment="Center" Margin="0,0,12,0" />
+                <ComboBox MinWidth="180" ItemsSource="{x:Static vm:MainViewModel.SimulatorOptions}" DisplayMemberPath="Label"
+                          SelectedValuePath="Value" SelectedValue="{Binding SelectedSimulator}"
+                          ToolTip="Woher die Flugdaten kommen. Die Umstellung gilt sofort." />
+            </StackPanel>
 
             <!-- ================================================= step strip -->
             <Grid Margin="0,0,0,16">
@@ -67,7 +76,7 @@
                                 </ui:Button.Style>
                                 <StackPanel Orientation="Horizontal">
                                     <Viewbox Width="24" Height="24" Margin="0,0,8,0">
-                                        <c:StepBadge Number="{Binding Number}" IsDone="{Binding IsDone}" />
+                                        <c:StepBadge Number="{Binding DisplayNumber}" IsDone="{Binding IsDone}" />
                                     </Viewbox>
                                     <TextBlock Text="{Binding Title}" Style="{StaticResource Body}" VerticalAlignment="Center" />
                                 </StackPanel>
@@ -76,7 +85,7 @@
                     </ItemsControl.ItemTemplate>
                 </ItemsControl>
                 <CheckBox Grid.Column="1" Content="Alle Schritte zeigen" IsChecked="{Binding ShowAllSteps}" VerticalAlignment="Center"
-                          ToolTip="Alle fünf Schritte untereinander statt einzeln" />
+                          ToolTip="Alle Schritte untereinander statt einzeln" />
             </Grid>
 
             <!-- ================================================= 1 com0com -->
@@ -286,6 +295,35 @@
                 </Grid>
             </ui:Card>
 
+            <!-- ================================================= X-Plane (instead of steps 1 to 4) -->
+            <ui:Card Margin="0,0,0,12" Padding="22,18" Visibility="{Binding XPlaneStepVisible, Converter={StaticResource BoolToVisibility}}">
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="*" />
+                    </Grid.ColumnDefinitions>
+                    <c:StepBadge Number="1" IsDone="{Binding CondorDataReceived}" VerticalAlignment="Top" Margin="0,0,18,0" />
+                    <StackPanel Grid.Column="1">
+                        <TextBlock Style="{StaticResource StepTitle}" Text="X-Plane starten und losfliegen" />
+                        <TextBlock Style="{StaticResource StepText}">
+                            <Run Text="Condor2NMEA fragt die Daten direkt bei X-Plane ab. Dafür muss X-Plane unter" />
+                            <Run Text="Einstellungen → Netzwerk" FontWeight="SemiBold" />
+                            <Run Text="eingehende Verbindungen erlauben" />
+                            <Run Text="(„Accept incoming connections“)." FontWeight="SemiBold" />
+                            <Run Text="In X-Planes Datenausgabe ist nichts einzustellen. Sobald ein Flug läuft, wird dieser Schritt automatisch abgehakt." />
+                        </TextBlock>
+                        <WrapPanel Style="{StaticResource ActionRow}">
+                            <ui:Button Content="Brücke starten" Icon="{ui:SymbolIcon Play24}" Appearance="Primary" Margin="0,0,12,0"
+                                       Command="{Binding StartStopCommand}"
+                                       Visibility="{Binding IsRunning, Converter={StaticResource InverseBoolToVisibility}}" />
+                            <TextBlock Style="{StaticResource Caption}" VerticalAlignment="Center" Text="{Binding HeroTitle}" FontWeight="SemiBold" />
+                        </WrapPanel>
+                        <TextBlock Style="{StaticResource Caption}" Margin="0,10,0,0" TextWrapping="Wrap"
+                                   Text="Läuft X-Plane auf einem anderen Computer, trägst du dessen IP-Adresse unter Einstellungen → X-Plane ein." />
+                    </StackPanel>
+                </Grid>
+            </ui:Card>
+
             <!-- ================================================= 5 device -->
             <ui:Card Margin="0,0,0,12" Padding="22,18" Visibility="{Binding Step5Visible, Converter={StaticResource BoolToVisibility}}">
                 <Grid>
@@ -293,7 +331,7 @@
                         <ColumnDefinition Width="Auto" />
                         <ColumnDefinition Width="*" />
                     </Grid.ColumnDefinitions>
-                    <c:StepBadge Number="5" IsDone="{Binding DeviceConnected}" VerticalAlignment="Top" Margin="0,0,18,0" />
+                    <c:StepBadge Number="{Binding DeviceStepNumber, Mode=OneWay}" IsDone="{Binding DeviceConnected}" VerticalAlignment="Top" Margin="0,0,18,0" />
                     <StackPanel Grid.Column="1">
                         <TextBlock Style="{StaticResource StepTitle}" Text="Flugcomputer verbinden" />
                         <TextBlock Style="{StaticResource StepText}">

@@ -61,13 +61,14 @@ public static class CloudbaseSentences
     /// <param name="own">Own glider from Spectate (null if unknown).</param>
     /// <param name="pilotCount">Number of pilots in the session (Spectate), null if no Spectate data.</param>
     /// <param name="software">e.g. "Condor2NMEA 0.2.0"</param>
-    public static string Info(SpectatePilot? own, int? pilotCount, string software)
+    /// <param name="simulator">"Condor" or "X-Plane"</param>
+    public static string Info(SpectatePilot? own, int? pilotCount, string software, string simulator = "Condor")
     {
         var fields = new[]
         {
             "INFO",
             Version.ToString(Inv.C),
-            "Condor",                                  // 2 simulator
+            simulator,                                 // 2 simulator
             Text(software, 24),                        // 3 sending software
             Text(own?.Cn, 8),                          // 4 competition id
             Text(own?.Registration, 12),               // 5 registration

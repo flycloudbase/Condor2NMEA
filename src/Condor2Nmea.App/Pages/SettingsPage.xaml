@@ -108,134 +108,174 @@
                 </ItemsControl>
                 <ui:Button Content="Ausgang hinzufügen" Icon="{ui:SymbolIcon Add24}" Command="{Binding AddOutputCommand}" />
 
-                <!-- ========================================== Condor -->
-                <TextBlock Style="{StaticResource Section}" Text="Condor" />
+                <!-- ========================================== simulator -->
+                <TextBlock Style="{StaticResource Section}" Text="Simulator" />
                 <ui:Card Padding="20,16">
                     <StackPanel>
-                        <TextBlock Style="{StaticResource FieldLabel}" Text="Condor-3-Ordner" Margin="0,0,0,4" />
-                        <Grid>
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="*" />
-                                <ColumnDefinition Width="Auto" />
-                            </Grid.ColumnDefinitions>
-                            <ui:TextBox Text="{Binding Settings.Condor.InstallPath}" PlaceholderText="C:\Condor3" />
-                            <ui:Button Grid.Column="1" Icon="{ui:SymbolIcon FolderOpen24}" Margin="8,0,0,0" Command="{Binding BrowseCondorCommand}" />
-                        </Grid>
-                        <CheckBox Margin="0,12,0,0" IsChecked="{Binding Settings.Condor.InputWindDirectionIsTo}"
-                                  Content="Condor 1 / 2: Wind kommt als „weht nach“ (für Condor 3 ausgeschaltet lassen)" />
+                        <ComboBox MinWidth="220" HorizontalAlignment="Left" ItemsSource="{x:Static vm:MainViewModel.SimulatorOptions}"
+                                  DisplayMemberPath="Label" SelectedValuePath="Value" SelectedValue="{Binding SelectedSimulator}" />
+                        <TextBlock Text="Woher die Flugdaten kommen. Die Umstellung gilt sofort." Style="{StaticResource Caption}" Margin="0,8,0,0" />
                     </StackPanel>
                 </ui:Card>
 
-                <!-- ========================================== inputs -->
-                <TextBlock Style="{StaticResource Section}" Text="Eingänge" />
-                <ui:Card Padding="20,16" Margin="0,0,0,10">
-                    <StackPanel>
-                        <DockPanel>
-                            <ui:ToggleSwitch DockPanel.Dock="Right" IsChecked="{Binding Settings.Serial.Enabled}" />
-                            <StackPanel>
-                                <TextBlock Text="Condor NMEA (COM-Port)" Style="{StaticResource CardTitle}" />
-                                <TextBlock Text="Wird im Schritt „Virtuellen COM-Port anlegen“ automatisch eingestellt." Style="{StaticResource Caption}" />
-                            </StackPanel>
-                        </DockPanel>
-                        <Grid Margin="0,4,0,0">
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="*" />
-                                <ColumnDefinition Width="16" />
-                                <ColumnDefinition Width="*" />
-                            </Grid.ColumnDefinitions>
-                            <StackPanel>
-                                <TextBlock Style="{StaticResource FieldLabel}" Text="Port, den Condor2NMEA liest" />
-                                <ui:TextBox Text="{Binding Settings.Serial.PortName}" PlaceholderText="CNCB0" />
-                            </StackPanel>
-                            <StackPanel Grid.Column="2">
-                                <TextBlock Style="{StaticResource FieldLabel}" Text="Baudrate" />
-                                <ui:TextBox Text="{Binding Settings.Serial.BaudRate}" />
-                            </StackPanel>
-                        </Grid>
-                    </StackPanel>
-                </ui:Card>
-                <ui:Card Padding="20,16" Margin="0,0,0,10">
-                    <StackPanel>
-                        <DockPanel>
-                            <ui:ToggleSwitch DockPanel.Dock="Right" IsChecked="{Binding Settings.Udp.Enabled}" />
-                            <StackPanel>
-                                <TextBlock Text="Condor UDP" Style="{StaticResource CardTitle}" />
-                                <TextBlock Text="Muss zu Port und Adresse in Condors UDP.ini passen." Style="{StaticResource Caption}" />
-                            </StackPanel>
-                        </DockPanel>
-                        <Grid Margin="0,4,0,0">
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="*" />
-                                <ColumnDefinition Width="16" />
-                                <ColumnDefinition Width="*" />
-                            </Grid.ColumnDefinitions>
-                            <StackPanel>
-                                <TextBlock Style="{StaticResource FieldLabel}" Text="Empfangsadresse" />
-                                <ui:TextBox Text="{Binding Settings.Udp.BindAddress}" PlaceholderText="127.0.0.1" />
-                            </StackPanel>
-                            <StackPanel Grid.Column="2">
-                                <TextBlock Style="{StaticResource FieldLabel}" Text="Port" />
-                                <ui:TextBox Text="{Binding Settings.Udp.Port}" PlaceholderText="55278" />
-                            </StackPanel>
-                        </Grid>
-                        <TextBlock Style="{StaticResource FieldLabel}" Text="UDP-Daten unverändert weiterleiten an (eine Adresse host:port pro Zeile, z. B. für Motion-Plattformen)" />
-                        <ui:TextBox Text="{Binding ForwardTargets}" AcceptsReturn="True" MinHeight="60" TextWrapping="Wrap"
-                                    PlaceholderText="192.168.0.20:55278" />
-                    </StackPanel>
-                </ui:Card>
-                <ui:Card Padding="20,16">
-                    <StackPanel>
-                        <TextBlock Text="Multiplayer-Verkehr (Spectate)" Style="{StaticResource CardTitle}" />
-                        <TextBlock Text="Andere Segelflugzeuge werden als FLARM-Ziele an den Flugcomputer gesendet." Style="{StaticResource Caption}" />
-                        <Grid Margin="0,4,0,0">
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="*" />
-                                <ColumnDefinition Width="16" />
-                                <ColumnDefinition Width="*" />
-                            </Grid.ColumnDefinitions>
-                            <StackPanel>
-                                <TextBlock Style="{StaticResource FieldLabel}" Text="Quelle" />
-                                <ComboBox ItemsSource="{x:Static vm:MainViewModel.SpectateModeOptions}" DisplayMemberPath="Label"
-                                          SelectedValuePath="Value" SelectedValue="{Binding Settings.Spectate.Mode}" />
-                            </StackPanel>
-                            <StackPanel Grid.Column="2">
-                                <TextBlock Style="{StaticResource FieldLabel}" Text="Eigenes Flugzeug: WBK oder Kennzeichen (leer = automatisch; auch unter Verkehr wählbar)" />
-                                <ui:TextBox Text="{Binding Settings.Spectate.OwnCn}" PlaceholderText="z. B. CG" />
-                            </StackPanel>
-                        </Grid>
-                        <Grid>
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="*" />
-                                <ColumnDefinition Width="16" />
-                                <ColumnDefinition Width="*" />
-                            </Grid.ColumnDefinitions>
-                            <StackPanel>
-                                <TextBlock Style="{StaticResource FieldLabel}" Text="Spectate.json (leer = Condor-Ordner\Logs)" />
-                                <ui:TextBox Text="{Binding Settings.Spectate.FilePath}" PlaceholderText="C:\Condor3\Logs\Spectate.json" />
-                            </StackPanel>
-                            <StackPanel Grid.Column="2">
-                                <TextBlock Style="{StaticResource FieldLabel}" Text="HTTP-Adresse (Spectate!-Modus)" />
-                                <ui:TextBox Text="{Binding Settings.Spectate.HttpUrl}" />
-                            </StackPanel>
-                        </Grid>
-                        <Grid>
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="*" />
-                                <ColumnDefinition Width="16" />
-                                <ColumnDefinition Width="*" />
-                            </Grid.ColumnDefinitions>
-                            <StackPanel>
-                                <TextBlock Style="{StaticResource FieldLabel}" Text="Maximale Entfernung (km)" />
-                                <ui:TextBox Text="{Binding Settings.Spectate.MaxRangeKm}" />
-                            </StackPanel>
-                        </Grid>
-                        <CheckBox Margin="0,12,0,0" Content="Eigenes Flugzeug automatisch erkennen" IsChecked="{Binding Settings.Spectate.AutoDetectOwnShip}" />
-                        <CheckBox Content="Positionen zwischen den Updates hochrechnen (flüssigeres Radar)" IsChecked="{Binding Settings.Spectate.Extrapolate}" />
-                        <CheckBox Content="Wettbewerbskennung an FLARM-ID anhängen (nur XCSoar, nicht FLARM-konform – Cloudbase zeigt den Verkehr dann nicht)" IsChecked="{Binding Settings.Spectate.NonStandardCnInFlarmId}" />
-                        <CheckBox Content="Ohne COM-Port die eigene Position aus Spectate verwenden (1 Hz)" IsChecked="{Binding Settings.Spectate.UseAsPositionFallback}" />
-                        <CheckBox Content="FLARM-Kollisionswarnungen berechnen (Warnstufen 1–3 an Flugcomputer und Cloudbase)" IsChecked="{Binding Settings.Collision.Enabled}" />
-                    </StackPanel>
-                </ui:Card>
+                <!-- ========================================== X-Plane -->
+                <StackPanel Visibility="{Binding IsXPlane, Converter={StaticResource BoolToVisibility}}">
+                    <TextBlock Style="{StaticResource Section}" Text="X-Plane" />
+                    <ui:Card Padding="20,16">
+                        <StackPanel>
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="16" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+                                <StackPanel>
+                                    <TextBlock Style="{StaticResource FieldLabel}" Text="Computer mit X-Plane (127.0.0.1 = dieser PC)" Margin="0,0,0,4" />
+                                    <ui:TextBox Text="{Binding Settings.XPlane.Host}" PlaceholderText="127.0.0.1" />
+                                </StackPanel>
+                                <StackPanel Grid.Column="2">
+                                    <TextBlock Style="{StaticResource FieldLabel}" Text="Empfangsport von X-Plane" Margin="0,0,0,4" />
+                                    <ui:TextBox Text="{Binding Settings.XPlane.Port}" PlaceholderText="49000" />
+                                </StackPanel>
+                            </Grid>
+                            <CheckBox Margin="0,12,0,0" Content="Andere Flugzeuge als FLARM-Verkehr weitergeben" IsChecked="{Binding Settings.XPlane.Traffic}" />
+                            <CheckBox Content="FLARM-Kollisionswarnungen berechnen (Warnstufen 1–3 an Flugcomputer und Cloudbase)" IsChecked="{Binding Settings.Collision.Enabled}" />
+                            <CheckBox Content="Netto aus dem Vertikalwind von X-Plane (experimentell)" IsChecked="{Binding Settings.XPlane.NettoFromVerticalWind}"
+                                      ToolTip="X-Plane dokumentiert nicht, ob dieser Wert die Thermik enthält. Im Bart mit dem Vario vergleichen." />
+                        </StackPanel>
+                    </ui:Card>
+                </StackPanel>
+
+                <!-- ========================================== Condor -->
+                <StackPanel Visibility="{Binding IsCondor, Converter={StaticResource BoolToVisibility}}">
+                    <TextBlock Style="{StaticResource Section}" Text="Condor" />
+                    <ui:Card Padding="20,16">
+                        <StackPanel>
+                            <TextBlock Style="{StaticResource FieldLabel}" Text="Condor-3-Ordner" Margin="0,0,0,4" />
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <ui:TextBox Text="{Binding Settings.Condor.InstallPath}" PlaceholderText="C:\Condor3" />
+                                <ui:Button Grid.Column="1" Icon="{ui:SymbolIcon FolderOpen24}" Margin="8,0,0,0" Command="{Binding BrowseCondorCommand}" />
+                            </Grid>
+                            <CheckBox Margin="0,12,0,0" IsChecked="{Binding Settings.Condor.InputWindDirectionIsTo}"
+                                      Content="Condor 1 / 2: Wind kommt als „weht nach“ (für Condor 3 ausgeschaltet lassen)" />
+                        </StackPanel>
+                    </ui:Card>
+
+                    <!-- ========================================== inputs -->
+                    <TextBlock Style="{StaticResource Section}" Text="Eingänge" />
+                    <ui:Card Padding="20,16" Margin="0,0,0,10">
+                        <StackPanel>
+                            <DockPanel>
+                                <ui:ToggleSwitch DockPanel.Dock="Right" IsChecked="{Binding Settings.Serial.Enabled}" />
+                                <StackPanel>
+                                    <TextBlock Text="Condor NMEA (COM-Port)" Style="{StaticResource CardTitle}" />
+                                    <TextBlock Text="Wird im Schritt „Virtuellen COM-Port anlegen“ automatisch eingestellt." Style="{StaticResource Caption}" />
+                                </StackPanel>
+                            </DockPanel>
+                            <Grid Margin="0,4,0,0">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="16" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+                                <StackPanel>
+                                    <TextBlock Style="{StaticResource FieldLabel}" Text="Port, den Condor2NMEA liest" />
+                                    <ui:TextBox Text="{Binding Settings.Serial.PortName}" PlaceholderText="CNCB0" />
+                                </StackPanel>
+                                <StackPanel Grid.Column="2">
+                                    <TextBlock Style="{StaticResource FieldLabel}" Text="Baudrate" />
+                                    <ui:TextBox Text="{Binding Settings.Serial.BaudRate}" />
+                                </StackPanel>
+                            </Grid>
+                        </StackPanel>
+                    </ui:Card>
+                    <ui:Card Padding="20,16" Margin="0,0,0,10">
+                        <StackPanel>
+                            <DockPanel>
+                                <ui:ToggleSwitch DockPanel.Dock="Right" IsChecked="{Binding Settings.Udp.Enabled}" />
+                                <StackPanel>
+                                    <TextBlock Text="Condor UDP" Style="{StaticResource CardTitle}" />
+                                    <TextBlock Text="Muss zu Port und Adresse in Condors UDP.ini passen." Style="{StaticResource Caption}" />
+                                </StackPanel>
+                            </DockPanel>
+                            <Grid Margin="0,4,0,0">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="16" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+                                <StackPanel>
+                                    <TextBlock Style="{StaticResource FieldLabel}" Text="Empfangsadresse" />
+                                    <ui:TextBox Text="{Binding Settings.Udp.BindAddress}" PlaceholderText="127.0.0.1" />
+                                </StackPanel>
+                                <StackPanel Grid.Column="2">
+                                    <TextBlock Style="{StaticResource FieldLabel}" Text="Port" />
+                                    <ui:TextBox Text="{Binding Settings.Udp.Port}" PlaceholderText="55278" />
+                                </StackPanel>
+                            </Grid>
+                            <TextBlock Style="{StaticResource FieldLabel}" Text="UDP-Daten unverändert weiterleiten an (eine Adresse host:port pro Zeile, z. B. für Motion-Plattformen)" />
+                            <ui:TextBox Text="{Binding ForwardTargets}" AcceptsReturn="True" MinHeight="60" TextWrapping="Wrap"
+                                        PlaceholderText="192.168.0.20:55278" />
+                        </StackPanel>
+                    </ui:Card>
+                    <ui:Card Padding="20,16">
+                        <StackPanel>
+                            <TextBlock Text="Multiplayer-Verkehr (Spectate)" Style="{StaticResource CardTitle}" />
+                            <TextBlock Text="Andere Segelflugzeuge werden als FLARM-Ziele an den Flugcomputer gesendet." Style="{StaticResource Caption}" />
+                            <Grid Margin="0,4,0,0">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="16" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+                                <StackPanel>
+                                    <TextBlock Style="{StaticResource FieldLabel}" Text="Quelle" />
+                                    <ComboBox ItemsSource="{x:Static vm:MainViewModel.SpectateModeOptions}" DisplayMemberPath="Label"
+                                              SelectedValuePath="Value" SelectedValue="{Binding Settings.Spectate.Mode}" />
+                                </StackPanel>
+                                <StackPanel Grid.Column="2">
+                                    <TextBlock Style="{StaticResource FieldLabel}" Text="Eigenes Flugzeug: WBK oder Kennzeichen (leer = automatisch; auch unter Verkehr wählbar)" />
+                                    <ui:TextBox Text="{Binding Settings.Spectate.OwnCn}" PlaceholderText="z. B. CG" />
+                                </StackPanel>
+                            </Grid>
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="16" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+                                <StackPanel>
+                                    <TextBlock Style="{StaticResource FieldLabel}" Text="Spectate.json (leer = Condor-Ordner\Logs)" />
+                                    <ui:TextBox Text="{Binding Settings.Spectate.FilePath}" PlaceholderText="C:\Condor3\Logs\Spectate.json" />
+                                </StackPanel>
+                                <StackPanel Grid.Column="2">
+                                    <TextBlock Style="{StaticResource FieldLabel}" Text="HTTP-Adresse (Spectate!-Modus)" />
+                                    <ui:TextBox Text="{Binding Settings.Spectate.HttpUrl}" />
+                                </StackPanel>
+                            </Grid>
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="16" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+                                <StackPanel>
+                                    <TextBlock Style="{StaticResource FieldLabel}" Text="Maximale Entfernung (km)" />
+                                    <ui:TextBox Text="{Binding Settings.Spectate.MaxRangeKm}" />
+                                </StackPanel>
+                            </Grid>
+                            <CheckBox Margin="0,12,0,0" Content="Eigenes Flugzeug automatisch erkennen" IsChecked="{Binding Settings.Spectate.AutoDetectOwnShip}" />
+                            <CheckBox Content="Positionen zwischen den Updates hochrechnen (flüssigeres Radar)" IsChecked="{Binding Settings.Spectate.Extrapolate}" />
+                            <CheckBox Content="Wettbewerbskennung an FLARM-ID anhängen (nur XCSoar, nicht FLARM-konform – Cloudbase zeigt den Verkehr dann nicht)" IsChecked="{Binding Settings.Spectate.NonStandardCnInFlarmId}" />
+                            <CheckBox Content="Ohne COM-Port die eigene Position aus Spectate verwenden (1 Hz)" IsChecked="{Binding Settings.Spectate.UseAsPositionFallback}" />
+                            <CheckBox Content="FLARM-Kollisionswarnungen berechnen (Warnstufen 1–3 an Flugcomputer und Cloudbase)" IsChecked="{Binding Settings.Collision.Enabled}" />
+                        </StackPanel>
+                    </ui:Card>
+                </StackPanel>
 
                 <!-- ========================================== advanced -->
                 <TextBlock Style="{StaticResource Section}" Text="Erweitert" />
@@ -278,7 +318,7 @@
                 <ui:Card Padding="20,16">
                     <StackPanel>
                         <CheckBox Content="Beim Programmstart automatisch verbinden" IsChecked="{Binding Settings.AutoStart}"
-                                  ToolTip="Die Brücke startet sofort, Condor kann vorher oder nachher gestartet werden" />
+                                  ToolTip="Die Brücke startet sofort, der Simulator kann vorher oder nachher gestartet werden" />
                         <CheckBox Content="Beim Minimieren in den Infobereich (neben der Uhr) legen" IsChecked="{Binding Settings.Ui.MinimizeToTray}"
                                   ToolTip="Condor2NMEA läuft weiter; ein Punkt am Symbol zeigt den Zustand, ein Klick öffnet das Fenster" />
                         <CheckBox Content="Im Infobereich starten (sobald die Einrichtung abgeschlossen ist)" IsChecked="{Binding Settings.Ui.StartMinimized}"

@@ -17,6 +17,7 @@ using Condor2Nmea.Core.Network;
 using Condor2Nmea.Core.Setup;
 using Condor2Nmea.Runtime;
 using Condor2Nmea.Runtime.CondorFiles;
+using Condor2Nmea.Runtime.XPlane;
 using Wpf.Ui.Controls;
 using MessageBox = System.Windows.MessageBox;
 using MessageBoxButton = System.Windows.MessageBoxButton;
@@ -35,33 +36,32 @@ public sealed partial class MainViewModel : ObservableObject
     private bool _condorRunningBeforePort;
     private int _tick;
 
-    public MainViewModel(string? replayFile = null, bool isolated = false)
+    public MainViewModel(string? replayFile = null, bool isolated = false, SimulatorKind? simulator = null)
     {
         _replayFile = replayFile;
         _isolated = isolated;
         Settings = LoadSettings();
+        if (simulator is { } chosen)
+            Settings.Simulator = chosen;
         Outputs = new ObservableCollection<OutputEditor>(Settings.Outputs.Select(o => new OutputEditor(o)));
         _forwardTargets = string.Join(Environment.NewLine, Settings.Udp.ForwardTargets);
         LocalAddresses = GetLocalAddresses().ToList();
         ComPort = new ComPortViewModel(this);
 
-        SourceCards = new ObservableCollection<SourceCard>
-        {
-            new("Condor NMEA", SymbolRegular.SerialPort24, "Position, Höhe, Fahrt, Vario und Wind über den virtuellen COM-Port"),
-            new("Condor UDP", SymbolRegular.Gauge24, "Netto, Lage, G-Last, MacCready und mehr aus UDP.ini"),
-            new("Multiplayer", SymbolRegular.People24, "Andere Segelflugzeuge aus Spectate.json als FLARM-Verkehr"),
-        };
+        RebuildSourceCards();
+        RebuildWizardSteps();
+        CurrentStep = FirstStep;
 
         Instruments = new ObservableCollection<InstrumentTile>
         {
-            new("Höhe", "m", SymbolRegular.ArrowTrendingLines24, "Barometrische Höhe über Meer aus Condor (QNH), sonst GPS-Höhe"),
-            new("Fahrt (TAS)", "km/h", SymbolRegular.TopSpeed24, "Wahre Fahrt durch die Luft aus LXWP0 bzw. UDP"),
+            new("Höhe", "m", SymbolRegular.ArrowTrendingLines24, "Höhe über Meer aus dem Simulator"),
+            new("Fahrt (TAS)", "km/h", SymbolRegular.TopSpeed24, "Wahre Fahrt durch die Luft"),
             new("Vario", "m/s", SymbolRegular.ArrowSwap24, "Steigen und Sinken mit TE-Kompensation"),
-            new("Netto", "m/s", SymbolRegular.DataLine24, "Bewegung der Luftmasse (Vario ohne Eigensinken), nur über UDP"),
-            new("Wind", "", SymbolRegular.Navigation24, "Windrichtung (woher) und Windstärke aus Condor"),
+            new("Netto", "m/s", SymbolRegular.DataLine24, "Bewegung der Luftmasse (Vario ohne Eigensinken). Condor: nur über UDP; X-Plane: experimentell, in den Einstellungen einschalten"),
+            new("Wind", "", SymbolRegular.Navigation24, "Windrichtung (woher) und Windstärke aus dem Simulator"),
             new("Grundgeschw.", "km/h", SymbolRegular.Location24, "Geschwindigkeit über Grund aus der GPS-Position"),
-            new("MacCready", "m/s", SymbolRegular.Flash24, "In Condor eingestellter MacCready-Wert, nur über UDP mit erweiterten Daten"),
-            new("Verkehr", "Flugzeuge", SymbolRegular.People24, "Andere Segelflugzeuge im Umkreis, als FLARM-Verkehr weitergegeben"),
+            new("MacCready", "m/s", SymbolRegular.Flash24, "In Condor eingestellter MacCready-Wert, nur über UDP mit erweiterten Daten (X-Plane hat keinen)"),
+            new("Verkehr", "Flugzeuge", SymbolRegular.People24, "Andere Flugzeuge im Umkreis, als FLARM-Verkehr weitergegeben"),
         };
 
         _timer = new DispatcherTimer(DispatcherPriority.Background) { Interval = TimeSpan.FromMilliseconds(500) };
@@ -74,6 +74,68 @@ public sealed partial class MainViewModel : ObservableObject
             _ = CheckFirewall();
             _ = CheckForUpdatesAsync();
         }
+    }
+
+    // ================================================================== simulator
+
+    public static IReadOnlyList<Option<SimulatorKind>> SimulatorOptions { get; } = new[]
+    {
+        new Option<SimulatorKind>(SimulatorKind.Condor, "Condor 3"),
+        new Option<SimulatorKind>(SimulatorKind.XPlane, "X-Plane 12"),
+    };
+
+    public bool IsXPlane => Settings.Simulator == SimulatorKind.XPlane;
+    public bool IsCondor => !IsXPlane;
+    public string SimulatorName => IsXPlane ? "X-Plane" : "Condor";
+    public string SourcesTitle => $"Eingänge aus {SimulatorName}";
+    public string DashboardSubtitle =>
+        $"Condor2NMEA sammelt die Daten aus {(IsXPlane ? "X-Plane 12" : "Condor 3")} und gibt sie als NMEA an deinen Flugcomputer weiter.";
+    public string NoTrafficText => IsXPlane
+        ? "Andere Flugzeuge erscheinen hier und als FLARM-Ziele im Flugcomputer: KI-Flugzeuge von X-Plane, Schleppflugzeuge und Verkehr aus Plugins wie LiveTraffic."
+        : "Andere Flugzeuge erscheinen hier und als FLARM-Ziele im Flugcomputer, sobald du online im Multiplayer fliegst.";
+
+    /// <summary>The simulator; a change takes effect immediately and is saved.</summary>
+    public SimulatorKind SelectedSimulator
+    {
+        get => Settings.Simulator;
+        set
+        {
+            if (value != Settings.Simulator)
+                _ = ChangeSimulator(value);
+        }
+    }
+
+    private async Task ChangeSimulator(SimulatorKind simulator)
+    {
+        Settings.Simulator = simulator;
+        try { SaveSettings(); } catch (Exception) { /* keeps working, saved on exit */ }
+        var wasRunning = IsRunning;
+        if (wasRunning)
+            await StopEngine();
+        RebuildSourceCards();
+        RebuildWizardSteps();
+        _autoAdvanceAt = null;
+        CondorDataReceived = false;
+        CurrentStep = Progress.FirstOpenStep();
+        OnPropertyChanged(string.Empty); // nearly every text depends on it
+        if (wasRunning)
+            StartEngine();
+        else
+            Refresh();
+    }
+
+    private void RebuildSourceCards()
+    {
+        SourceCards.Clear();
+        if (IsXPlane)
+        {
+            SourceCards.Add(new("X-Plane 12", SymbolRegular.Gauge24, "Position, Höhe, Fahrt, Vario, Wind, Lage und G-Last über das Netzwerk"));
+            SourceCards.Add(new("Verkehr", SymbolRegular.People24, "KI-Flugzeuge und Verkehr aus Plugins als FLARM-Verkehr"));
+            return;
+        }
+        SourceCards.Add(new("Condor NMEA", SymbolRegular.SerialPort24, "Position, Höhe, Fahrt, Vario und Wind über den virtuellen COM-Port"));
+        SourceCards.Add(new("Condor UDP", SymbolRegular.Gauge24, "Netto, Lage, G-Last, MacCready und mehr aus UDP.ini"));
+        SourceCards.Add(new("Multiplayer", SymbolRegular.People24, "Andere Segelflugzeuge aus Spectate.json als FLARM-Verkehr"));
     }
 
     // ================================================================== settings
@@ -121,6 +183,8 @@ public sealed partial class MainViewModel : ObservableObject
             var s = SettingsStore.Load();
             if (IsFirstStart && CondorInstallation.Detect() is { } condor)
                 s.Condor.InstallPath = condor;
+            else if (IsFirstStart && XPlaneInstallation.IsInstalled())
+                s.Simulator = SimulatorKind.XPlane;
             return s;
         }
         catch (Exception ex)
@@ -359,7 +423,7 @@ public sealed partial class MainViewModel : ObservableObject
 
     // ================================================================== dashboard
 
-    public ObservableCollection<SourceCard> SourceCards { get; }
+    public ObservableCollection<SourceCard> SourceCards { get; } = new();
     public ObservableCollection<OutputCard> OutputCards { get; } = new();
     public ObservableCollection<InstrumentTile> Instruments { get; }
 
@@ -388,7 +452,7 @@ public sealed partial class MainViewModel : ObservableObject
         // process list lookups are not free – every 2 s is enough
         if (_tick % 4 == 1)
         {
-            CondorRunning = CondorInstallation.IsCondorRunning();
+            CondorRunning = IsXPlane ? XPlaneInstallation.IsRunning() : CondorInstallation.IsCondorRunning();
             if (!CondorRunning)
                 _condorRunningBeforePort = false;
         }
@@ -406,8 +470,49 @@ public sealed partial class MainViewModel : ObservableObject
         UpdateWizard(now);
     }
 
+    private bool IsLocalXPlane => Settings.XPlane.Host.Trim().ToLowerInvariant() is "" or "127.0.0.1" or "localhost";
+
+    private const string XPlaneNetworkHint = "In X-Plane unter Einstellungen › Netzwerk eingehende Verbindungen erlauben („Accept incoming connections“).";
+
+    private void UpdateXPlaneSources(BridgeEngine? engine, DateTime now)
+    {
+        CondorWarning = NmeaWarning = "";
+        HasCondorWarning = HasNmeaWarning = false;
+        CondorDataReceived = false;
+        if (engine is null)
+        {
+            foreach (var card in SourceCards)
+                card.Set(Health.Off, "Gestoppt", "", "");
+            return;
+        }
+        var s = engine.XPlaneInput.Snapshot(now);
+        var source = engine.Sources.FirstOrDefault()?.Stats.Snapshot(now);
+        CondorDataReceived = s.Age is { } age && age < TimeSpan.FromSeconds(5);
+        if (CondorDataReceived)
+            SourceCards[0].Set(Health.Good, "Empfängt Daten", $"{s.Count:N0} Nachrichten", $"{s.RateHz:0.#} Hz");
+        else if (source?.State == ChannelState.Error)
+            SourceCards[0].Set(Health.Error, "Fehler", source.Message, "");
+        else
+            SourceCards[0].Set(Health.Waiting, s.Age is null ? "Wartet" : "Keine Daten mehr",
+                IsLocalXPlane && !CondorRunning ? "X-Plane läuft nicht." : XPlaneNetworkHint, "");
+
+        var count = engine.Traffic.PilotCount;
+        if (!Settings.XPlane.Traffic && engine.ReplayFile is null)
+            SourceCards[1].Set(Health.Off, "Aus", "Verkehr ist in den Einstellungen ausgeschaltet", "");
+        else if (count > 0 && CondorDataReceived)
+            SourceCards[1].Set(Health.Good, "Empfängt Daten", count == 1 ? "1 Flugzeug" : $"{count} Flugzeuge", "");
+        else
+            SourceCards[1].Set(Health.Waiting, "Kein Verkehr", "Derzeit meldet X-Plane keine anderen Flugzeuge.", "");
+    }
+
     private void UpdateSources(BridgeEngine? engine, DateTime now)
     {
+        if (IsXPlane)
+        {
+            UpdateXPlaneSources(engine, now);
+            return;
+        }
+
         void Apply(SourceCard card, ChannelStats? stats, Func<Runtime.Sources.InputSource, bool> match, bool enabled, string disabledText,
             string errorHint, string waitingText)
         {
@@ -575,12 +680,18 @@ public sealed partial class MainViewModel : ObservableObject
         if (engine is null)
         {
             SetHero(Health.Off, "Gestoppt",
-                "Die Brücke ist angehalten. Mit „Starten“ beginnt Condor2NMEA, Condor-Daten zu empfangen und weiterzugeben.");
+                "Die Brücke ist angehalten. Mit „Starten“ beginnt Condor2NMEA, Daten zu empfangen und weiterzugeben.");
             return;
         }
         if (!CondorDataReceived)
         {
-            if (Settings.Serial.Enabled && !ComPort.IsUsable)
+            if (IsXPlane && IsLocalXPlane && !CondorRunning)
+                SetHero(Health.Waiting, "Warte auf X-Plane", "X-Plane läuft nicht. Starte X-Plane und einen Flug – die Daten erscheinen dann automatisch.");
+            else if (IsXPlane)
+                SetHero(Health.Waiting, "X-Plane antwortet nicht",
+                    $"Ist ein Flug geladen? Falls ja: {XPlaneNetworkHint} Condor2NMEA fragt {Settings.XPlane.Host}, Port {Settings.XPlane.Port}.",
+                    "X-Plane-Einstellungen prüfen", 4);
+            else if (Settings.Serial.Enabled && !ComPort.IsUsable)
                 SetHero(Health.Error, "com0com fehlt",
                     "Ohne den Treiber com0com gibt es keinen virtuellen COM-Port für Condor. Die Einrichtung installiert ihn mit einem Klick.",
                     "Einrichtung öffnen", 1);
@@ -602,13 +713,13 @@ public sealed partial class MainViewModel : ObservableObject
             var waited = _noDeviceSince is { } since ? now - since : TimeSpan.Zero;
             if (waited > TimeSpan.FromMinutes(2) || FirewallBlocks)
                 SetHero(Health.Waiting, "Kein Flugcomputer verbunden",
-                    (waited > TimeSpan.FromMinutes(2) ? $"Condor sendet, aber {StatusTexts.Since(waited)} hat sich kein Gerät verbunden. " : "Condor sendet. ") +
+                    (waited > TimeSpan.FromMinutes(2) ? $"{SimulatorName} sendet, aber {StatusTexts.Since(waited)} hat sich kein Gerät verbunden. " : $"{SimulatorName} sendet. ") +
                     (FirewallBlocks ? "Die Windows-Firewall lässt Verbindungen von Handy oder Tablet noch nicht zu."
                         : "Häufige Ursachen: falsche IP-Adresse, anderer Port, Gast-WLAN."),
                     FirewallBlocks ? "Firewall freigeben" : "Verbindung prüfen", 5);
             else
                 SetHero(Health.Waiting, "Daten kommen an",
-                    $"Condor sendet. Jetzt den Flugcomputer verbinden: IP-Adresse {PrimaryAddress}, Port siehe Ausgänge unten.");
+                    $"{SimulatorName} sendet. Jetzt den Flugcomputer verbinden: IP-Adresse {PrimaryAddress}, Port siehe Ausgänge unten.");
             return;
         }
         if (HasNmeaWarning)
@@ -616,7 +727,7 @@ public sealed partial class MainViewModel : ObservableObject
             SetHero(Health.Waiting, "Verbunden, aber ohne NMEA aus Condor", NmeaWarning, "Condor-Ausgaben prüfen", 3);
             return;
         }
-        SetHero(Health.Good, "Alles verbunden", "Condor-Daten werden empfangen und an den Flugcomputer weitergegeben. Guten Flug!");
+        SetHero(Health.Good, "Alles verbunden", $"Daten aus {SimulatorName} werden empfangen und an den Flugcomputer weitergegeben. Guten Flug!");
     }
 
     // ================================================================== traffic
@@ -698,7 +809,7 @@ public sealed partial class MainViewModel : ObservableObject
     /// </summary>
     private static string OwnAltitudeCheck(Core.Parsing.SpectatePilot own, FlightSnapshot snap)
     {
-        var nmea = snap.PositionSource is DataSource.Nmea or DataSource.Udp ? snap.GpsAltitude ?? snap.BaroAltitude : null;
+        var nmea = snap.PositionSource.IsLive() ? snap.GpsAltitude ?? snap.BaroAltitude : null;
         if (nmea is not { } n || own.Altitude is not { } sp)
             return "";
         var text = $" · Höhe Condor {n.ToString("N0", CultureInfo.CurrentCulture)} m, Spectate {sp.ToString("N0", CultureInfo.CurrentCulture)} m";
@@ -717,10 +828,12 @@ public sealed partial class MainViewModel : ObservableObject
             return;
         }
         var targets = engine.Traffic.GetTargets(now, snap);
-        var live = snap.PositionSource is DataSource.Nmea or DataSource.Udp ? snap.Position : null;
+        var live = snap.PositionSource.IsLive() ? snap.Position : null;
         var own = engine.Traffic.CurrentOwnShip(live, snap.BaroAltitude ?? snap.GpsAltitude);
         var manual = Settings.Spectate.OwnCn.Length > 0;
-        TrafficInfo = engine.Traffic.PilotCount == 0
+        TrafficInfo = IsXPlane
+            ? engine.Traffic.PilotCount switch { 0 => "X-Plane meldet keine anderen Flugzeuge.", 1 => "1 Flugzeug aus X-Plane", var n => $"{n} Flugzeuge aus X-Plane" }
+            : engine.Traffic.PilotCount == 0
             ? "Keine Multiplayer-Daten. Verkehr erscheint, sobald ein Online-Flug läuft."
             : $"{engine.Traffic.PilotCount} Piloten im Rennen · " + (own is null
                 ? manual ? "das gewählte eigene Flugzeug ist nicht im Rennen" : "eigenes Flugzeug nicht erkannt – bitte oben auswählen"

@@ -4,6 +4,7 @@ using Condor2Nmea.Core.Model;
 using Condor2Nmea.Core.Nmea;
 using Condor2Nmea.Core.Parsing;
 using Condor2Nmea.Core.Traffic;
+using Condor2Nmea.Core.XPlane;
 using Condor2Nmea.Runtime.CondorFiles;
 using Condor2Nmea.Runtime.Outputs;
 using Condor2Nmea.Runtime.Sources;
@@ -23,9 +24,14 @@ public sealed class BridgeEngine : IInputSink, IAsyncDisposable
     private readonly List<Task> _tasks = new();
     private readonly HashSet<uint> _announcedIds = new();
     private readonly FlarmSentences.Options _flarmOptions;
+    private readonly XPlaneDecoder _xplane;
     private CancellationTokenSource? _cts;
     private Recorder? _recorder;
     private DateTime _lastUdpMonitor;
+    private DateTime _lastXPlaneMonitor;
+    private DateTime _nextXPlaneTraffic;
+    /// <summary>X-Plane is the simulator: chosen in the settings, or found in a recording.</summary>
+    private volatile bool _isXPlane;
 
     public BridgeEngine(AppSettings settings, string? replayFile = null, double replaySpeed = 1.0)
     {
@@ -41,6 +47,17 @@ public sealed class BridgeEngine : IInputSink, IAsyncDisposable
             Extrapolate = _settings.Spectate.Extrapolate,
         };
         _flarmOptions = new FlarmSentences.Options { NonStandardCnInId = _settings.Spectate.NonStandardCnInFlarmId };
+        _xplane = new XPlaneDecoder { NettoFromVerticalWind = _settings.XPlane.NettoFromVerticalWind };
+        if (_settings.Simulator == SimulatorKind.XPlane)
+            UseXPlane();
+    }
+
+    private void UseXPlane()
+    {
+        // X-Plane never lists the own aircraft as traffic. Looking for it would hide the tow plane.
+        Traffic.OwnCn = "";
+        Traffic.AutoDetectOwnShip = false;
+        _isXPlane = true;
     }
 
     public FlightState State { get; } = new();
@@ -56,6 +73,7 @@ public sealed class BridgeEngine : IInputSink, IAsyncDisposable
     public ChannelStats NmeaInput { get; } = new("NMEA");
     public ChannelStats UdpInput { get; } = new("UDP");
     public ChannelStats SpectateInput { get; } = new("Spectate");
+    public ChannelStats XPlaneInput { get; } = new("X-Plane");
     public IReadOnlyList<NmeaOutput> Outputs => _outputs;
 
     /// <summary>Raised from worker threads.</summary>
@@ -75,7 +93,7 @@ public sealed class BridgeEngine : IInputSink, IAsyncDisposable
                 : _settings.Recording.Directory;
             try
             {
-                _recorder = new Recorder(dir);
+                _recorder = new Recorder(dir, _settings.Simulator == SimulatorKind.XPlane ? "xplane" : "condor");
                 Log(MonitorDirection.Info, "Aufzeichnung", _recorder.Path);
             }
             catch (Exception ex)
@@ -88,6 +106,10 @@ public sealed class BridgeEngine : IInputSink, IAsyncDisposable
         if (ReplayFile is not null)
         {
             _sources.Add(new ReplaySource(ReplayFile, this, ReplaySpeed));
+        }
+        else if (_settings.Simulator == SimulatorKind.XPlane)
+        {
+            _sources.Add(new XPlaneSource(_settings.XPlane, this));
         }
         else
         {
@@ -181,6 +203,30 @@ public sealed class BridgeEngine : IInputSink, IAsyncDisposable
         }
     }
 
+    public void OnXPlaneValues(string values)
+    {
+        var now = DateTime.UtcNow;
+        XPlaneInput.OnMessage(now);
+        _recorder?.Write(RecordingFormat.XPlane, values);
+        if (!_isXPlane)
+            UseXPlane();
+        var own = _xplane.Apply(values, State, now);
+        if (own && now - _lastXPlaneMonitor > TimeSpan.FromMilliseconds(500))
+        {
+            _lastXPlaneMonitor = now;
+            Log(MonitorDirection.In, "X-Plane", values.Replace('\n', ' ').Trim());
+        }
+    }
+
+    /// <summary>Hands X-Plane's other aircraft to the traffic tracker, at most twice per second.</summary>
+    private void UpdateXPlaneTraffic(DateTime now)
+    {
+        if (!_isXPlane || now < _nextXPlaneTraffic || _xplane.TakeTraffic(now) is not { } aircraft)
+            return;
+        _nextXPlaneTraffic = now + TimeSpan.FromMilliseconds(500);
+        Traffic.Update(aircraft, now);
+    }
+
     public void OnSpectateJson(string json, DateTime sampleTimeUtc)
     {
         SpectateInput.OnMessage(DateTime.UtcNow);
@@ -193,7 +239,7 @@ public sealed class BridgeEngine : IInputSink, IAsyncDisposable
         var now = DateTime.UtcNow;
         var snap = State.Snapshot(now);
         // Only a non-Spectate position may be used to identify the own glider automatically.
-        var live = snap.PositionSource is DataSource.Nmea or DataSource.Udp ? snap.Position : null;
+        var live = snap.PositionSource.IsLive() ? snap.Position : null;
         var own = Traffic.FindOwnShip(live, snap.BaroAltitude ?? snap.GpsAltitude);
         Log(MonitorDirection.In, "Spectate",
             $"{pilots.Count} Piloten" + (own is null ? "" : $", eigenes Flugzeug: {own.DisplayName}"));
@@ -217,7 +263,8 @@ public sealed class BridgeEngine : IInputSink, IAsyncDisposable
         var flarmPeriod = Period(rates.FlarmHz);
         var namesPeriod = TimeSpan.FromSeconds(Math.Max(1, rates.FlarmNamesIntervalSeconds));
         DateTime nextGps = default, nextVario = default, nextFlarm = default, nextNames = default;
-        var flarmEnabled = _settings.Spectate.Mode != SpectateMode.Off || ReplayFile is not null;
+        var flarmEnabled = ReplayFile is not null ||
+            (_settings.Simulator == SimulatorKind.XPlane ? _settings.XPlane.Traffic : _settings.Spectate.Mode != SpectateMode.Off);
 
         using var timer = new PeriodicTimer(TimeSpan.FromMilliseconds(50));
         try
@@ -225,6 +272,7 @@ public sealed class BridgeEngine : IInputSink, IAsyncDisposable
             while (await timer.WaitForNextTickAsync(token).ConfigureAwait(false))
             {
                 var now = DateTime.UtcNow;
+                UpdateXPlaneTraffic(now);
                 var gps = now >= nextGps;
                 var vario = now >= nextVario;
                 var flarm = flarmEnabled && now >= nextFlarm;
@@ -291,8 +339,9 @@ public sealed class BridgeEngine : IInputSink, IAsyncDisposable
             // ICD order: {PFLAA}n, then the PFLAU heartbeat
             var alarms = ComputeAlarms(now, snap, targets);
             CurrentAlarms = alarms;
-            flarmLines.AddRange(FlarmSentences.Pflaa(targets, _flarmOptions, alarms));
-            var rx = Traffic.PilotCount > 0 ? Math.Max(targets.Count, Traffic.PilotCount - 1) : 0;
+            // X-Plane's traffic is a mix of gliders, tow planes and airliners, the type is not known
+            flarmLines.AddRange(FlarmSentences.Pflaa(targets, _isXPlane ? _flarmOptions with { AircraftType = 0 } : _flarmOptions, alarms));
+            var rx = _isXPlane ? Traffic.PilotCount : Traffic.PilotCount > 0 ? Math.Max(targets.Count, Traffic.PilotCount - 1) : 0;
             var worst = targets.Where(t => alarms.GetValueOrDefault(t.HexId) > 0)
                 .OrderByDescending(t => alarms[t.HexId]).ThenBy(t => t.Distance).FirstOrDefault();
             flarmLines.Add(worst is not null && snap.Track is { } ownTrack
@@ -311,10 +360,12 @@ public sealed class BridgeEngine : IInputSink, IAsyncDisposable
         {
             var p = o.Profile;
             var lines = new List<string>();
-            if (p.Gps && !p.RawPassthrough) lines.AddRange(gpsLines);
+            // "Condor's NMEA unchanged" does not exist with X-Plane: send the same sentences generated
+            var generated = !p.RawPassthrough || _isXPlane;
+            if (generated && (p.Gps || p.RawPassthrough)) lines.AddRange(gpsLines);
             if (vario)
             {
-                if (p.Lxwp0 && !p.RawPassthrough && (p.WindDirectionTo ? lxwp0To : lxwp0) is { } lx) lines.Add(lx);
+                if (generated && (p.Lxwp0 || p.RawPassthrough) && (p.WindDirectionTo ? lxwp0To : lxwp0) is { } lx) lines.Add(lx);
                 if (p.Lxwp2 && lxwp2 is not null) lines.Add(lxwp2);
                 if (p.OpenVario && pov is not null) lines.Add(pov);
             }
@@ -411,10 +462,12 @@ public sealed class BridgeEngine : IInputSink, IAsyncDisposable
         if (now >= _nextCloudbaseInfo)
         {
             _nextCloudbaseInfo = now + TimeSpan.FromSeconds(Math.Max(1, _settings.Rates.CloudbaseInfoIntervalSeconds));
-            var live = snap.PositionSource is DataSource.Nmea or DataSource.Udp ? snap.Position : null;
+            var live = snap.PositionSource.IsLive() ? snap.Position : null;
             var own = Traffic.CurrentOwnShip(live, snap.BaroAltitude ?? snap.GpsAltitude);
             var count = Traffic.PilotCount;
-            lines.Add(CloudbaseSentences.Info(own, count > 0 ? count : null, SoftwareName));
+            lines.Add(_isXPlane
+                ? CloudbaseSentences.Info(_xplane.OwnAircraft, null, SoftwareName, "X-Plane")
+                : CloudbaseSentences.Info(own, count > 0 ? count : null, SoftwareName));
         }
 
         // HUD messages: Condor repeats them while they are shown; report each one once

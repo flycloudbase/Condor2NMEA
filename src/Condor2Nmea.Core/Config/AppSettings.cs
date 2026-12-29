@@ -2,7 +2,10 @@ namespace Condor2Nmea.Core.Config;
 
 public sealed class AppSettings
 {
+    /// <summary>Where the flight data come from; only the inputs of this simulator are opened.</summary>
+    public SimulatorKind Simulator { get; set; } = SimulatorKind.Condor;
     public CondorSettings Condor { get; set; } = new();
+    public XPlaneSettings XPlane { get; set; } = new();
     public SerialInputSettings Serial { get; set; } = new();
     public UdpInputSettings Udp { get; set; } = new();
     public SpectateSettings Spectate { get; set; } = new();
@@ -51,6 +54,26 @@ public sealed class UiSettings
     public bool CheckForUpdates { get; set; } = true;
     /// <summary>A flight computer was connected at least once (setup step 5 done; the app then starts on the overview).</summary>
     public bool DeviceEverConnected { get; set; }
+}
+
+public enum SimulatorKind
+{
+    /// <summary>Condor 3 (NMEA over COM port, UDP, Spectate).</summary>
+    Condor,
+    /// <summary>X-Plane 12 over its built-in UDP interface.</summary>
+    XPlane,
+}
+
+public sealed class XPlaneSettings
+{
+    /// <summary>Computer X-Plane runs on.</summary>
+    public string Host { get; set; } = "127.0.0.1";
+    /// <summary>Port X-Plane receives on (X-Plane: Settings → Network).</summary>
+    public int Port { get; set; } = 49000;
+    /// <summary>Forward other aircraft (AI, LiveTraffic, online networks) as FLARM traffic.</summary>
+    public bool Traffic { get; set; } = true;
+    /// <summary>Send X-Plane's vertical wind as netto. X-Plane does not document whether it contains the thermals.</summary>
+    public bool NettoFromVerticalWind { get; set; }
 }
 
 public sealed class CondorSettings

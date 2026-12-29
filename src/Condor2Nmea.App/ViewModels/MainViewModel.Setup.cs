@@ -15,13 +15,16 @@ public enum AppPage { Overview, Setup }
 /// <summary>One entry of the step strip at the top of the setup assistant.</summary>
 public sealed partial class WizardStep : ObservableObject
 {
-    public WizardStep(int number, string title)
+    public WizardStep(int number, string title, int displayNumber = 0)
     {
         Number = number;
         Title = title;
+        DisplayNumber = displayNumber > 0 ? displayNumber : number;
     }
 
     public int Number { get; }
+    /// <summary>Position in the strip; differs from <see cref="Number"/> when the simulator needs fewer steps.</summary>
+    public int DisplayNumber { get; }
     public string Title { get; }
     [ObservableProperty] private bool _isDone;
     [ObservableProperty] private bool _isCurrent;
@@ -35,36 +38,53 @@ public sealed partial class MainViewModel
 
     // ================================================================== assistant
 
-    public ObservableCollection<WizardStep> WizardSteps { get; } = new()
+    public ObservableCollection<WizardStep> WizardSteps { get; } = new();
+
+    private void RebuildWizardSteps()
     {
-        new(1, "Treiber"), new(2, "COM-Port"), new(3, "Condor"), new(4, "Fliegen"), new(5, "Flugcomputer"),
-    };
+        WizardSteps.Clear();
+        foreach (var s in IsXPlane
+                     ? new WizardStep[] { new(4, "X-Plane", 1), new(5, "Flugcomputer", 2) }
+                     : new WizardStep[] { new(1, "Treiber"), new(2, "COM-Port"), new(3, "Condor"), new(4, "Fliegen"), new(5, "Flugcomputer") })
+            WizardSteps.Add(s);
+    }
+
+    private int FirstStep => IsXPlane ? SetupProgress.FirstXPlaneStep : 1;
+    public int DeviceStepNumber => IsXPlane ? 2 : 5;
+    public string SetupSubtitle => IsXPlane
+        ? "Zwei Schritte, dann fliegt X-Plane mit deinem Flugcomputer. Treiber, COM-Port und Plugin sind nicht nötig."
+        : "Fünf Schritte, dann fliegt Condor mit deinem Flugcomputer. Erledigte Schritte erkennt die Einrichtung selbst und springt weiter.";
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(Step1Visible), nameof(Step2Visible), nameof(Step3Visible), nameof(Step4Visible),
-        nameof(Step5Visible), nameof(CanGoBack), nameof(NextButtonText), nameof(CurrentStepDone))]
+        nameof(XPlaneStepVisible), nameof(Step5Visible), nameof(CanGoBack), nameof(NextButtonText), nameof(CurrentStepDone))]
     private int _currentStep = 1;
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(Step1Visible), nameof(Step2Visible), nameof(Step3Visible), nameof(Step4Visible),
-        nameof(Step5Visible), nameof(ShowWizardNavigation))]
+        nameof(XPlaneStepVisible), nameof(Step5Visible), nameof(ShowWizardNavigation))]
     private bool _showAllSteps;
 
-    public bool Step1Visible => ShowAllSteps || CurrentStep == 1;
-    public bool Step2Visible => ShowAllSteps || CurrentStep == 2;
-    public bool Step3Visible => ShowAllSteps || CurrentStep == 3;
-    public bool Step4Visible => ShowAllSteps || CurrentStep == 4;
+    public bool Step1Visible => IsCondor && (ShowAllSteps || CurrentStep == 1);
+    public bool Step2Visible => IsCondor && (ShowAllSteps || CurrentStep == 2);
+    public bool Step3Visible => IsCondor && (ShowAllSteps || CurrentStep == 3);
+    public bool Step4Visible => IsCondor && (ShowAllSteps || CurrentStep == 4);
+    /// <summary>Replaces step 4 for X-Plane.</summary>
+    public bool XPlaneStepVisible => IsXPlane && (ShowAllSteps || CurrentStep == 4);
     public bool Step5Visible => ShowAllSteps || CurrentStep == 5;
     public bool ShowWizardNavigation => !ShowAllSteps;
-    public bool CanGoBack => CurrentStep > 1;
+    public bool CanGoBack => CurrentStep > FirstStep;
 
-    public SetupProgress Progress => new(ComPort.IsUsable, ComPort.PortReady, UdpIniReady, CondorDataReceived, DeviceConnected);
+    public SetupProgress Progress => IsXPlane
+        ? SetupProgress.ForXPlane(CondorDataReceived, DeviceConnected)
+        : new(ComPort.IsUsable, ComPort.PortReady, UdpIniReady, CondorDataReceived, DeviceConnected);
     public bool CurrentStepDone => Progress.IsDone(CurrentStep);
     public string NextButtonText => CurrentStep == SetupProgress.StepCount ? "Fertig – zur Übersicht" : CurrentStepDone ? "Weiter" : "Überspringen";
 
     /// <summary>Driver, port and Condor outputs set up and a flight computer was connected once: start on the overview.</summary>
-    public bool SetupComplete =>
-        SetupProgress.IsComplete(ComPort.IsUsable, ComPort.PortReady, UdpIniReady, Settings.Ui.DeviceEverConnected);
+    public bool SetupComplete => IsXPlane
+        ? Settings.Ui.DeviceEverConnected
+        : SetupProgress.IsComplete(ComPort.IsUsable, ComPort.PortReady, UdpIniReady, Settings.Ui.DeviceEverConnected);
 
     private bool _lastCurrentStepDone;
     private DateTime? _autoAdvanceAt;
@@ -83,7 +103,7 @@ public sealed partial class MainViewModel
     private void PreviousStep()
     {
         _autoAdvanceAt = null;
-        CurrentStep = Math.Max(1, CurrentStep - 1);
+        CurrentStep = Math.Max(FirstStep, CurrentStep - 1);
     }
 
     /// <summary>XAML passes "5" as text, bindings pass numbers.</summary>
@@ -102,7 +122,7 @@ public sealed partial class MainViewModel
     {
         _autoAdvanceAt = null;
         ShowAllSteps = false;
-        CurrentStep = Math.Clamp(step, 1, SetupProgress.StepCount);
+        CurrentStep = Math.Clamp(step, FirstStep, SetupProgress.StepCount);
         _stepRequested = true;
     }
 
@@ -282,7 +302,7 @@ public sealed partial class MainViewModel
 
     private void CheckCondorOutputs(BridgeEngineView view, DateTime now)
     {
-        if (!view.Running || !Settings.Serial.Enabled || view.NmeaFresh || !(view.UdpFresh || (view.SpectateFresh && CondorRunning)))
+        if (IsXPlane || !view.Running || !Settings.Serial.Enabled || view.NmeaFresh || !(view.UdpFresh || (view.SpectateFresh && CondorRunning)))
         {
             _flyingWithoutNmeaSince = null;
             HasNmeaWarning = false;

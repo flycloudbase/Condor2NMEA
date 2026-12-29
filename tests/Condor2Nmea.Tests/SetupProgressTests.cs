@@ -30,6 +30,13 @@ public class SetupProgressTests
     public void SetupIsNotCompleteBeforeTheFirstConnection() =>
         Assert.False(SetupProgress.IsComplete(true, true, true, deviceEverConnected: false));
 
+    [Fact]
+    public void XPlaneSkipsDriverPortAndCondorOutputs()
+    {
+        Assert.Equal(SetupProgress.FirstXPlaneStep, SetupProgress.ForXPlane(false, false).FirstOpenStep());
+        Assert.Equal(5, SetupProgress.ForXPlane(true, false).FirstOpenStep());
+    }
+
     [Theory]
     [InlineData(45, "seit 45 s")]
     [InlineData(200, "seit 3 min")]

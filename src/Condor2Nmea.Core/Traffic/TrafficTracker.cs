@@ -161,7 +161,7 @@ public sealed class TrafficTracker
             // its Spectate altitude above sea level – independent of which pilot Spectate marks as own glider.
             // (Using the own glider's Spectate altitude instead shifted all targets whenever that identification
             // was wrong, e.g. by ~700 m.) Without live data the own glider from Spectate is the reference.
-            var liveData = snapshot.PositionSource is DataSource.Nmea or DataSource.Udp;
+            var liveData = snapshot.PositionSource.IsLive();
             // same altitude that goes out in $GPGGA (Condor sends the identical value in GGA and LXWP0)
             double? refAlt = liveData ? snapshot.GpsAltitude ?? snapshot.BaroAltitude : null;
             if (refAlt is null && own?.Altitude is { } oa)

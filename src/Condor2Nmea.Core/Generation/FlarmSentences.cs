@@ -28,6 +28,8 @@ public static class FlarmSentences
         /// </summary>
         public bool NonStandardCnInId { get; init; }
         public int MaxTargets { get; init; } = 50;
+        /// <summary>PFLAA AcftType: 1 = glider (everybody in Condor), 0 = unknown.</summary>
+        public int AircraftType { get; init; } = 1;
     }
 
     public static IEnumerable<string> Pflaa(IReadOnlyList<TrafficTarget> targets, Options options,
@@ -62,9 +64,9 @@ public static class FlarmSentences
         var vertical = (int)Math.Round(Math.Clamp(t.RelativeVertical, -32768, 32767));
 
         // AlarmLevel 0…3, TurnRate empty (ICD: "currently empty"),
-        // AcftType 1 = glider, NoTrack 0, Source 0 = FLARM, RSSI empty (unknown)
+        // NoTrack 0, Source 0 = FLARM, RSSI empty (unknown)
         return NmeaChecksum.Wrap(string.Create(Inv.C,
-            $"PFLAA,{Math.Clamp(alarmLevel, 0, 3)},{north},{east},{vertical},{IdTypeFixedFlarm},{id},{track},,{speed},{climb},1,0,0,"));
+            $"PFLAA,{Math.Clamp(alarmLevel, 0, 3)},{north},{east},{vertical},{IdTypeFixedFlarm},{id},{track},,{speed},{climb},{options.AircraftType},0,0,"));
     }
 
     /// <summary>

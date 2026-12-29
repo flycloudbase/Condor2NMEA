@@ -2,7 +2,7 @@
 
 Windows-Programm, das **alle Datenquellen von Condor 3** zusammenführt und als sauberes NMEA per TCP/UDP an
 XCSoar, LK8000, SeeYou Navigator & Co. weitergibt – inklusive **eigenem virtuellem COM-Port** (über com0com),
-sodass HW VSP3 o. ä. nicht mehr nötig ist.
+sodass HW VSP3 o. ä. nicht mehr nötig ist. Alternativ liest es **X-Plane 12** direkt über das Netzwerk, siehe [X-Plane 12](#x-plane-12).
 
 | Eingang | Woher | Was |
 |---|---|---|
@@ -49,6 +49,29 @@ Beim **Minimieren** wandert Condor2NMEA in den Infobereich neben der Uhr und arb
 Zustand (grün: alles verbunden, gelb: wartet, rot: Problem, grau: gestoppt). Fenstergröße und -position merkt sich das Programm.
 Beim Start fragt es GitHub, ob es eine neuere Version gibt, und zeigt dann einen Hinweis (abschaltbar unter *Einstellungen → Programm*).
 
+### X-Plane 12
+
+In der **Einrichtung** (oder unter *Einstellungen → Simulator*) **X-Plane 12** wählen. Treiber, COM-Port und Plugin sind nicht nötig:
+Condor2NMEA fragt die Werte über X-Planes eingebaute UDP-Schnittstelle ab (RREF, Port 49000).
+
+1. In X-Plane unter *Einstellungen → Netzwerk* eingehende Verbindungen erlauben („Accept incoming connections“). In der Datenausgabe
+   ist nichts einzustellen.
+2. Flug laden. Condor2NMEA erkennt X-Plane auch dann, wenn es später gestartet oder neu gestartet wird.
+3. Flugcomputer wie bei Condor verbinden, in XCSoar ebenfalls mit dem Treiber **Condor Soaring Simulator 3**.
+
+Läuft X-Plane auf einem anderen Computer, dessen IP-Adresse unter *Einstellungen → X-Plane* eintragen.
+
+| Wert | Quelle in X-Plane |
+|---|---|
+| Position, Höhe über Meer, Kurs und Geschwindigkeit über Grund, IAS, TAS, Lage, G-Last, Höhe über Grund, Wind, Funkfrequenz, Uhrzeit | Datarefs, 10 Hz (Frequenz und Uhrzeit 1 Hz) |
+| TE-Vario | aus Steigrate und TAS berechnet |
+| Wasserballast | abwerfbare Last (`m_jettison`), erst sobald etwas an Bord war |
+| Verkehr als FLARM-Ziele | X-Planes TCAS-Ziele: KI-Flugzeuge, LiveTraffic, Online-Netzwerke; höchstens 30, Flugzeugtyp „unbekannt“ |
+| Netto | experimentell, ab Werk aus: X-Planes Vertikalwind am Flugzeug. Ob er die Thermik enthält, ist nicht dokumentiert. |
+
+MacCready, Wölbklappenstellung, Rennstand und Meldungen gibt es mit X-Plane nicht. Ausgänge mit „Condor-NMEA unverändert“ senden bei
+X-Plane erzeugte GPS- und LXWP0-Sätze.
+
 ### Flugcomputer erreicht den PC nicht
 
 Zeigt der Ausgang „Wartet auf Verbindung“, lauscht Condor2NMEA bereits; dann liegt es fast immer am Netzwerk:
@@ -71,7 +94,7 @@ Das eigene Flugzeug wird über `"selected":"True"` in Spectate.json erkannt oder
 ## Kommandozeile
 
 ```
-condor2nmea run [--settings datei] [--replay aufnahme.c2nrec] [--speed 4] [--out]
+condor2nmea run [--settings datei] [--replay aufnahme.c2nrec] [--speed 4] [--out] [--xplane]
 condor2nmea com0com list | create [COM-Nummer] | remove <index>
 condor2nmea com0com download | install [COM-Nummer]
 condor2nmea firewall [--fix]
@@ -102,11 +125,11 @@ Die App zeigt dann bei allen Nutzern mit älterer Version einen Hinweis auf das 
 ## Projektstruktur
 
 ```
-src/Condor2Nmea.Core      Parser (NMEA, UDP, Spectate), Datenfusion, Verkehr, Satz-Generatoren, Einstellungen
-src/Condor2Nmea.Runtime   Quellen (COM, UDP, Spectate), Ausgänge (TCP-Server/-Client, UDP), Engine, com0com, UDP.ini
+src/Condor2Nmea.Core      Parser (NMEA, UDP, Spectate, X-Plane), Datenfusion, Verkehr, Satz-Generatoren, Einstellungen
+src/Condor2Nmea.Runtime   Quellen (COM, UDP, Spectate, X-Plane), Ausgänge (TCP-Server/-Client, UDP), Engine, com0com, UDP.ini
 src/Condor2Nmea.Cli       Kommandozeile
 src/Condor2Nmea.App       WPF-Oberfläche
 assets/                   App-Icon als SVG (icon-small.svg für 16–24 px); daraus erzeugt: App/Assets/Condor2NMEA.ico
-tests/                    xUnit-Tests mit (anonymisierten) echten Condor-3-Mitschnitten
+tests/                    xUnit-Tests mit (anonymisierten) echten Condor-3-Mitschnitten und einem nachgebildeten X-Plane
 docs/PLAN.md              Entwurf
 ```

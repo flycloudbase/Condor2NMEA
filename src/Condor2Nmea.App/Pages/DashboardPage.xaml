@@ -8,7 +8,7 @@
         <StackPanel Margin="36,24,36,36" MaxWidth="1240">
             <TextBlock Style="{StaticResource PageTitle}" Text="Übersicht" />
             <TextBlock Style="{StaticResource PageSubtitle}"
-                       Text="Condor2NMEA sammelt die Daten aus Condor 3 und gibt sie als NMEA an deinen Flugcomputer weiter." />
+                       Text="{Binding DashboardSubtitle, Mode=OneWay}" />
 
             <!-- ======================================================= update hint -->
             <ui:Card Padding="20,12" Margin="0,0,0,12" Visibility="{Binding HasUpdate, Converter={StaticResource BoolToVisibility}}">
@@ -95,7 +95,7 @@
             </ItemsControl>
 
             <!-- ======================================================= sources -->
-            <TextBlock Style="{StaticResource SectionTitle}" Text="Eingänge aus Condor" />
+            <TextBlock Style="{StaticResource SectionTitle}" Text="{Binding SourcesTitle, Mode=OneWay}" />
             <ItemsControl ItemsSource="{Binding SourceCards}">
                 <ItemsControl.ItemsPanel>
                     <ItemsPanelTemplate>
@@ -159,7 +159,7 @@
                                         <TextBlock Text="{Binding Problem}" Style="{StaticResource Body}" Foreground="{StaticResource StatusErrorBrush}"
                                                    VerticalAlignment="Center" TextWrapping="Wrap" MaxWidth="520" />
                                         <ui:Button Content="Hilfe" Icon="{ui:SymbolIcon QuestionCircle24}" Margin="10,0,0,0" Appearance="Transparent"
-                                                   ToolTip="Einrichtung, Schritt 5: IP-Adresse, Firewall und Netzwerk prüfen"
+                                                   ToolTip="Einrichtung, letzter Schritt: IP-Adresse, Firewall und Netzwerk prüfen"
                                                    Command="{Binding DataContext.OpenSetupCommand, RelativeSource={RelativeSource AncestorType=Page}}"
                                                    CommandParameter="5" />
                                     </StackPanel>

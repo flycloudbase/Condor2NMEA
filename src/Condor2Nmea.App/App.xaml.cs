@@ -18,6 +18,9 @@ public partial class App : Application
     /// <summary>--replay &lt;file&gt;: play a recording instead of the live sources.</summary>
     public static string? ReplayFile { get; private set; }
 
+    /// <summary>--xplane: show X-Plane 12 instead of Condor on the screenshots.</summary>
+    public static bool ScreenshotXPlane { get; private set; }
+
     protected override void OnStartup(StartupEventArgs e)
     {
         CultureInfo.DefaultThreadCurrentCulture = CultureInfo.CurrentCulture;
@@ -27,11 +30,14 @@ public partial class App : Application
             if (e.Args[i] == "--replay") ReplayFile = e.Args[i + 1];
         }
 
+        ScreenshotXPlane = e.Args.Contains("--xplane");
+
         DispatcherUnhandledException += OnUnhandled;
         AppDomain.CurrentDomain.UnhandledException += (_, args) => LogCrash(args.ExceptionObject as Exception);
         base.OnStartup(e);
 
-        Vm = new MainViewModel(ReplayFile, isolated: ScreenshotDirectory is not null);
+        Vm = new MainViewModel(ReplayFile, isolated: ScreenshotDirectory is not null,
+            ScreenshotDirectory is not null && ScreenshotXPlane ? SimulatorKind.XPlane : null);
         var window = new MainWindow();
         MainWindow = window;
         window.Show();

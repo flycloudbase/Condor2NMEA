@@ -60,11 +60,12 @@ catch (Exception ex)
 }
 
 void Usage() => Console.WriteLine("""
-Condor2NMEA – Condor 3 NMEA/UDP/Spectate → NMEA über TCP
+Condor2NMEA – Condor 3 oder X-Plane 12 → NMEA über TCP
 
-  condor2nmea run [--settings datei] [--replay aufnahme.c2nrec] [--speed 1.0] [--quiet] [--out]
+  condor2nmea run [--settings datei] [--replay aufnahme.c2nrec] [--speed 1.0] [--quiet] [--out] [--xplane]
         Startet die Brücke (Standard-Einstellungen: %APPDATA%\Condor2NMEA\settings.json).
         --replay spielt eine Aufnahme statt der Live-Quellen ab, --out zeigt die erzeugten Sätze.
+        --xplane liest X-Plane 12 statt Condor (sonst entscheidet "Simulator" in den Einstellungen).
   condor2nmea default-settings
         Gibt eine Beispiel-Konfiguration aus.
   condor2nmea convert-logs [--nmea nmea.txt] [--udp udplog.txt] [--spectate Spectate.json] [--seconds N] -o aufnahme.c2nrec
@@ -87,6 +88,8 @@ async Task<int> Run()
     var quiet = Flag("--quiet");
     var showOut = Flag("--out");
     var settings = SettingsStore.Load(settingsPath);
+    if (Flag("--xplane"))
+        settings.Simulator = SimulatorKind.XPlane;
     if (settingsPath is null && !File.Exists(SettingsStore.DefaultPath))
         Console.WriteLine($"Keine Einstellungen gefunden, verwende Standardwerte ({SettingsStore.DefaultPath}).");
 

@@ -4,13 +4,14 @@ namespace Condor2Nmea.Runtime.Sources;
 
 /// <summary>
 /// Recording format: one line per event, "milliseconds TAB channel TAB payload" with the payload
-/// escaped (\\, \n, \r, \t). Channels: NMEA, UDP, SPECTATE.
+/// escaped (\\, \n, \r, \t). Channels: NMEA, UDP, SPECTATE, XPLANE.
 /// </summary>
 public static class RecordingFormat
 {
     public const string Nmea = "NMEA";
     public const string Udp = "UDP";
     public const string Spectate = "SPECTATE";
+    public const string XPlane = "XPLANE";
 
     public static string Escape(string s)
     {
@@ -57,10 +58,10 @@ public sealed class Recorder : IDisposable
 
     public string Path { get; }
 
-    public Recorder(string directory)
+    public Recorder(string directory, string prefix = "condor")
     {
         Directory.CreateDirectory(directory);
-        Path = System.IO.Path.Combine(directory, $"condor-{DateTime.Now:yyyyMMdd-HHmmss}.c2nrec");
+        Path = System.IO.Path.Combine(directory, $"{prefix}-{DateTime.Now:yyyyMMdd-HHmmss}.c2nrec");
         _writer = new StreamWriter(Path, append: false, Encoding.UTF8) { AutoFlush = false };
         _writer.WriteLine($"# Condor2NMEA recording {DateTime.UtcNow:O}");
     }
@@ -124,6 +125,7 @@ public sealed class ReplaySource : InputSource
                 {
                     case RecordingFormat.Nmea: Sink.OnNmeaLine(payload); break;
                     case RecordingFormat.Udp: Sink.OnUdpPacket(payload); break;
+                    case RecordingFormat.XPlane: Sink.OnXPlaneValues(payload); break;
                     case RecordingFormat.Spectate: Sink.OnSpectateJson(payload, DateTime.UtcNow); break;
                 }
             }

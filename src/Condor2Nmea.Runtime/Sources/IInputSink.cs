@@ -5,6 +5,8 @@ public interface IInputSink
 {
     void OnNmeaLine(string line);
     void OnUdpPacket(string packet);
+    /// <summary>X-Plane values, one "dataref=value" per line.</summary>
+    void OnXPlaneValues(string values);
     void OnSpectateJson(string json, DateTime sampleTimeUtc);
     void Log(MonitorDirection direction, string channel, string text);
 }

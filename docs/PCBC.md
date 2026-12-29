@@ -148,7 +148,7 @@ Das eigene Flugzeug kommt aus Spectate.json:
 |---|---|---|---|---|---|
 | 0 | Untertyp | `INFO` | | | |
 | 1 | Version | `1` | | | |
-| 2 | Simulator | Text | | `Condor` | fest |
+| 2 | Simulator | Text | | `Condor`, `X-Plane` | gewählter Simulator |
 | 3 | Software | Text | 24 | `Condor2NMEA 0.1.0` | Condor2NMEA |
 | 4 | Wettbewerbskennung | Text | 8 | `CG` | Spectate `CN` |
 | 5 | Kennzeichen | Text | 12 | `D-KECG` | Spectate `RN` |
@@ -222,7 +222,8 @@ sich nicht:
 | Wasser | – (`$LXWP2` Feld 2 bleibt leer) | aus `DATA` Feld 17 in kg; ein Überladefaktor lässt sich mit den Massen aus dem eigenen Flugzeugprofil berechnen |
 | IAS, Netto, Fluglage, G-Last, Höhe über Grund | – | nur in `$PCBC` |
 
-**Condor-Modus.** `INFO` Feld 2 = `Condor` zeigt sicher, dass der Datenstrom aus dem Simulator kommt.
+**Simulator erkennen.** `INFO` Feld 2 = `Condor` oder `X-Plane` zeigt sicher, dass der Datenstrom aus einem Simulator kommt.
+Empfänger sollten jeden nicht leeren Wert als Simulator behandeln.
 
 ## Voraussetzungen in Condor
 
@@ -236,6 +237,16 @@ sich nicht:
 
 Der Knopf „UDP-Ausgabe einrichten“ in Condor2NMEA setzt `Enabled`, `ExtendedData` und `ExtendedData1`.
 
+## Mit X-Plane 12
+
+Die Sätze sind dieselben, die Einheiten und Vorzeichen auch. Unterschiede:
+
+- `INFO`: Feld 2 ist `X-Plane`, gefüllt sind sonst nur Kennzeichen (5) und Muster (6).
+- `DATA`: E-Vario, Integrator, MacCready, Klappen und Turbulenz bleiben leer. Netto kommt nur, wenn es in den Einstellungen
+  eingeschaltet ist (experimentell). Feld 7 ist die reine Steigrate, Feld 5 (TE) berechnet Condor2NMEA daraus und aus der TAS.
+  Wasser kommt erst, sobald etwas an Bord war. „Am Boden“ meldet X-Plane selbst.
+- `EVENT` gibt es nicht.
+
 ## Offene Punkte
 
 - **IAS:** Dass UDP `airspeed` die angezeigte Fahrt ist, ist aus Mitschnitten abgeleitet, nicht dokumentiert.
@@ -246,3 +257,4 @@ Der Knopf „UDP-Ausgabe einrichten“ in Condor2NMEA setzt `Enabled`, `Extended
 | Datum | Untertyp | Version | Änderung |
 |---|---|---|---|
 | 14.11.2026 | `DATA`, `INFO`, `EVENT` | 1 | erste Fassung |
+| 29.12.2026 | `INFO` | 1 | Feld 2 kann auch `X-Plane` sein |
