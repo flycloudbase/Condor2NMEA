@@ -108,20 +108,24 @@ public sealed partial class MainViewModel : ObservableObject
     private async Task ChangeSimulator(SimulatorKind simulator)
     {
         Settings.Simulator = simulator;
-        try { SaveSettings(); } catch (Exception) { /* keeps working, saved on exit */ }
-        var wasRunning = IsRunning;
-        if (wasRunning)
-            await StopEngine();
+        // before the first await: the refresh timer keeps running and expects the cards of the current simulator
         RebuildSourceCards();
         RebuildWizardSteps();
+        _tick = 0; // look for the other program at once
         _autoAdvanceAt = null;
         CondorDataReceived = false;
         CurrentStep = Progress.FirstOpenStep();
         OnPropertyChanged(string.Empty); // nearly every text depends on it
-        if (wasRunning)
+        try { SaveSettings(); } catch (Exception) { /* keeps working, saved on exit */ }
+        if (IsRunning)
+        {
+            await StopEngine();
             StartEngine();
+        }
         else
+        {
             Refresh();
+        }
     }
 
     private void RebuildSourceCards()
@@ -478,9 +482,9 @@ public sealed partial class MainViewModel : ObservableObject
     {
         CondorWarning = NmeaWarning = "";
         HasCondorWarning = HasNmeaWarning = false;
-        CondorDataReceived = false;
         if (engine is null)
         {
+            CondorDataReceived = false;
             foreach (var card in SourceCards)
                 card.Set(Health.Off, "Gestoppt", "", "");
             return;

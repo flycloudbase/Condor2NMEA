@@ -18,8 +18,9 @@ danach.
 6. [`EVENT` – Meldungen aus Condor](#pcbcevent--meldungen-aus-condor)
 7. [Leitfaden für Empfänger](#leitfaden-für-empfänger)
 8. [Voraussetzungen in Condor](#voraussetzungen-in-condor)
-9. [Offene Punkte](#offene-punkte)
-10. [Versionen](#versionen)
+9. [Mit X-Plane 12](#mit-x-plane-12)
+10. [Offene Punkte](#offene-punkte)
+11. [Versionen](#versionen)
 
 ## Überblick
 
